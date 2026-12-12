@@ -37,6 +37,21 @@ Scope {
         s.pagesIndex = PageList.step(s.pagesIndex, pages.length, dir);
     }
 
+    // Alt released: go to the selected page on whichever screen has the (non-sticky) strip open.
+    // Called from both the press and release events of the shortcut; the first call closes the strip, so the second is a no-op.
+    function commitPages(): void {
+        for (const screen of Quickshell.screens) {
+            const s = ShellState.forScreen(screen);
+            if (!s || !s.pages || s.pagesSticky)
+                continue;
+            const mon = Hypr.monitorFor(screen);
+            const id = PageSwitcher.pagesFor(mon)[s.pagesIndex];
+            s.pages = false;
+            if (id !== undefined && id !== mon?.activeWorkspace?.id)
+                PageSwitcher.goTo(id);
+        }
+    }
+
     // qmllint disable unresolved-type
     CustomShortcut {
         // qmllint enable unresolved-type
@@ -154,16 +169,8 @@ Scope {
         // qmllint enable unresolved-type
         name: "pagesCommit"
         description: "Page switcher: go to the selected page (Alt released)"
-        onPressed: {
-            const s = ShellState.forActive();
-            if (!s || !s.pages || s.pagesSticky)
-                return;
-            const mon = Hypr.focusedMonitor;
-            const id = PageSwitcher.pagesFor(mon)[s.pagesIndex];
-            s.pages = false;
-            if (id !== undefined && id !== mon?.activeWorkspace?.id)
-                PageSwitcher.goTo(id);
-        }
+        onPressed: root.commitPages()
+        onReleased: root.commitPages()
     }
 
     // qmllint disable unresolved-type
