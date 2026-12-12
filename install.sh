@@ -87,6 +87,14 @@ done
 [ -n "$DRY" ] || systemctl --user daemon-reload 2>/dev/null || true
 # login screen follows Caelestia's wallpaper/scheme (runs login/greeter/sync.sh)
 [ -n "$DRY" ] || systemctl --user is-enabled -q tsukiyo-greeter-sync.path 2>/dev/null || systemctl --user enable --now tsukiyo-greeter-sync.path 2>/dev/null && say "greeter auto-sync on" || true
+# Notifications belong to Caelestia's NotificationServer. mako ships a D-Bus activation file for
+# org.freedesktop.Notifications, so any notify-send before the shell is up (login, wallfx) spawns mako
+# and it keeps the name for the session. Masking its unit blocks that activation.
+if [ -e /usr/lib/systemd/user/mako.service ] && [ "$(systemctl --user is-enabled mako.service 2>/dev/null)" != masked ]; then
+  if [ -n "$DRY" ]; then say "would mask mako.service"; else
+    systemctl --user mask mako.service >/dev/null 2>&1 && systemctl --user stop mako.service 2>/dev/null; say "masked mako (Caelestia handles notifications)"
+  fi
+fi
 
 echo "Login screen"
 if [ -w /var/lib/qs-greeter ]; then if [ -n "$DRY" ]; then say "would sync the greeter"; else "$R/login/greeter/sync.sh" && say "synced the greeter"; fi
