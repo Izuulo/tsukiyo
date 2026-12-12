@@ -147,6 +147,17 @@ Singleton {
         return Quickshell.iconPath(icon);
     }
 
+    // A notification's app_icon may be a theme name, an absolute path or a file:// URL (Electron apps such as
+    // Claude send file://…/icon.png). Quickshell.iconPath only knows theme names, so it would draw the
+    // purple/black missing-icon square for a URL.
+    function getNotifAppIcon(icon: string): string {
+        if (icon.startsWith("file://"))
+            return icon;
+        if (icon.startsWith("/"))
+            return `file://${icon}`;
+        return Quickshell.iconPath(icon);
+    }
+
     function getAppCategoryIcon(name: string, fallback: string): string {
         const match = matchIconRuleList(name, GlobalConfig.bar.workspaces.windowIcons);
         if (match)
