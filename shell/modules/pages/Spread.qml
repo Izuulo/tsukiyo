@@ -128,7 +128,8 @@ Item {
 
         visible: on
         z: 100
-        width: here && PageSwitcher.dropOnCard ? cardW * 0.9 : cardW * 1.6
+        // over any card (its own page's too) it shrinks to card size, like a spread window does
+        width: PageSwitcher.dropOnCard && PageSwitcher.dropScreen === root.screen ? cardW * 0.9 : cardW * 1.6
         height: width / aspect
         x: PageSwitcher.dragX - root.screen.x - root.originX - width / 2
         y: PageSwitcher.dragY - root.screen.y - root.originY - height / 2

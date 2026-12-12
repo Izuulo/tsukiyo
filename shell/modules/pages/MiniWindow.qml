@@ -3,9 +3,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import Quickshell
 import Quickshell.Hyprland
-import Quickshell.Widgets
 import qs.services
-import qs.utils
 
 // One window inside a PageCard, at its real position scaled by s. Live capture, app icon until (or if never)
 // a frame arrives. Draggable to another card in sticky mode (Super+Tab).
@@ -29,7 +27,7 @@ Item {
         anchors.fill: parent
         radius: 3
         color: Qt.alpha(Colours.palette.m3surfaceContainerHigh, 0.9)
-        visible: !view.hasContent
+        visible: view.stale
     }
 
     WindowCapture {
@@ -38,13 +36,7 @@ Item {
         anchors.fill: parent
         toplevel: root.toplevel
         live: root.strip.visible
-    }
-
-    IconImage {
-        anchors.centerIn: parent
-        visible: !view.hasContent
-        implicitSize: Math.min(parent.width, parent.height) * 0.5
-        source: Icons.getAppIcon(root.o.class ?? "", "image-missing")
+        iconScale: 0.5
     }
 
     // the window closed mid-drag: the handler never deactivates, so clear the drag without moving
