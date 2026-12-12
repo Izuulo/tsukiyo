@@ -114,7 +114,6 @@ a user service. There is a plain-text fallback, so you can always get in.
 
 ## Gallery
 
-<!-- Run scripts/screenshots.sh (unlocked, on an empty workspace), check the shots, then swap this note for the table below.
 <div align="center">
 
 | | |
@@ -127,10 +126,20 @@ a user service. There is a plain-text fallback, so you can always get in.
 | <sub>Sidebar</sub> | <sub>Lock screen</sub> |
 
 </div>
--->
 
-> [!NOTE]
-> More screenshots are coming. For now, the lock screen is at the top.
+### Every wallpaper, its own theme
+The same dashboard on five more wallpapers. Each one brings its own colours, and a bright one switches to light mode.
+
+<div align="center">
+
+| | | |
+|:---:|:---:|:---:|
+| ![Coral](docs/screenshots/theme-1.webp) | ![Cream, light mode](docs/screenshots/theme-2.webp) | ![Ocean blue](docs/screenshots/theme-3.webp) |
+| <sub>Coral</sub> | <sub>Cream, light mode</sub> | <sub>Ocean blue</sub> |
+| ![Dusk](docs/screenshots/theme-4.webp) | ![Periwinkle](docs/screenshots/theme-5.webp) | ![Crimson](docs/screenshots/dashboard.webp) |
+| <sub>Dusk</sub> | <sub>Periwinkle</sub> | <sub>Crimson</sub> |
+
+</div>
 
 ## Install
 
