@@ -5,6 +5,7 @@ import qs.components
 import qs.modules.bar as Bar
 import qs.modules.dashboard as Dashboard
 import qs.modules.pages as Pages
+import qs.modules.pageindicator as PageIndicator
 import qs.modules.launcher as Launcher
 import qs.modules.notifications as Notifications
 import qs.modules.osd as Osd
@@ -31,6 +32,7 @@ Item {
     readonly property alias dashboard: dashboard
     readonly property alias pages: pages
     readonly property alias pagesSpread: pagesSpread
+    readonly property alias pageIndicator: pageIndicator
     readonly property alias popouts: popoutsWrapper.content
     readonly property alias popoutsWrapper: popoutsWrapper
     readonly property alias utilities: utilities
@@ -127,6 +129,14 @@ Item {
 
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.top: parent.top
+    }
+
+    // tsukiyo: the page you switched to, on screens without the bar (anchors itself: TsukiyoConfig position)
+    PageIndicator.Wrapper {
+        id: pageIndicator
+
+        screen: root.screen
+        screenState: root.screenState
     }
 
     // Super+Tab: the current page's windows spread out below the strip, draggable onto its cards (after the

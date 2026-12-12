@@ -217,6 +217,13 @@ StyledWindow {
         }
 
         PanelBg {
+            id: pageIndicatorBg
+
+            panel: panels.pageIndicator
+            deformAmount: 0.1
+        }
+
+        PanelBg {
             id: launcherBg
 
             panel: panels.launcher
@@ -310,6 +317,9 @@ StyledWindow {
             }
             pages.transform: Matrix4x4 {
                 matrix: pagesBg.deformMatrix
+            }
+            pageIndicator.transform: Matrix4x4 {
+                matrix: pageIndicatorBg.deformMatrix
             }
             launcher.transform: Matrix4x4 {
                 matrix: launcherBg.deformMatrix

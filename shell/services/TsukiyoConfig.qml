@@ -9,11 +9,13 @@ import qs.utils
 // config/tsukiyo.json). Kept apart from Caelestia's shell.json, whose schema is fixed by its C++ plugin.
 // Read again whenever the file changes; anything missing or invalid falls back to the defaults below.
 //
-// pageIndicator — a small pill showing the page you switched to, on screens without the bar:
+// pageIndicator — a small drawer out of the frame showing the page you switched to, on screens without the bar
+// (modules/pageindicator):
 //   enabled   true | false
 //   show      "unlinked" (only while the monitors' workspaces are unlinked, Super+K) | "always"
 //   screens   "withoutBar" (screens in bar.excludedScreens) | "all" | ["DP-1", ...] (connector names)
-//   position  "top" | "bottom" | "center" | "top-left" | "top-right" | "bottom-left" | "bottom-right"
+//   position  "top" | "bottom" | "top-left" | "top-right" | "bottom-left" | "bottom-right" (the frame edge it grows
+//             from, and where along it)
 //   duration  milliseconds it stays up after the last switch
 Singleton {
     id: root
