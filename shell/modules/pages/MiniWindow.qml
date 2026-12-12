@@ -3,7 +3,6 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import Quickshell
 import Quickshell.Hyprland
-import Quickshell.Wayland
 import Quickshell.Widgets
 import qs.services
 import qs.utils
@@ -33,11 +32,11 @@ Item {
         visible: !view.hasContent
     }
 
-    ScreencopyView {
+    WindowCapture {
         id: view
 
         anchors.fill: parent
-        captureSource: root.toplevel.wayland // qmllint disable unresolved-type
+        toplevel: root.toplevel
         live: root.strip.visible
     }
 
@@ -63,7 +62,7 @@ Item {
             if (!active)
                 return;
             const p = root.mapToItem(root.strip, centroid.position.x, centroid.position.y);
-            root.strip.dragOver(root.toplevel, p.x, p.y);
+            root.strip.dragOver(root.toplevel, p.x, p.y, false);
         }
         onActiveChanged: {
             if (!active)

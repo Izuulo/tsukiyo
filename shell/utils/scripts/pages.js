@@ -47,3 +47,44 @@ function openIndex(realCount, dir) {
         return 0;
     return dir > 0 ? 1 : realCount - 1;
 }
+
+// Mission Control spread (Super+Tab): slots for windows of the given sizes ([{w, h}]) inside area {x, y, w, h}.
+// Tries every row count and keeps the one where the windows end up biggest; rows are centred, windows keep their
+// shape and never grow past maxScale of their real size (so they always visibly shrink). label = room under each
+// window (its title). Returns [{x, y, w, h}] in order.
+function spread(sizes, area, gap, label, maxScale = 1) {
+    const n = sizes.length;
+    if (n === 0)
+        return [];
+    let best = null;
+    for (let rows = 1; rows <= n; rows++) {
+        const cols = Math.ceil(n / rows);
+        const cw = (area.w - gap * (cols - 1)) / cols;
+        const ch = (area.h - gap * (rows - 1) - label * rows) / rows;
+        if (cw <= 0 || ch <= 0)
+            continue;
+        let total = 0;
+        const fit = sizes.map(s => {
+            const k = Math.min(maxScale, cw / Math.max(1, s.w), ch / Math.max(1, s.h));
+            total += s.w * k * s.h * k;
+            return { w: s.w * k, h: s.h * k };
+        });
+        if (!best || total > best.total)
+            best = { rows, cols, ch, fit, total };
+    }
+    if (!best)
+        return sizes.map(() => ({ x: area.x, y: area.y, w: 0, h: 0 }));
+    const out = [];
+    const rowH = best.ch + label;
+    const top = area.y + (area.h - (best.rows * rowH + gap * (best.rows - 1))) / 2;
+    for (let r = 0; r < best.rows; r++) {
+        const items = best.fit.slice(r * best.cols, (r + 1) * best.cols);
+        const rowW = items.reduce((a, s) => a + s.w, 0) + gap * (items.length - 1);
+        let x = area.x + (area.w - rowW) / 2;
+        for (const s of items) {
+            out.push({ x: x, y: top + r * (rowH + gap) + (best.ch - s.h) / 2, w: s.w, h: s.h });
+            x += s.w + gap;
+        }
+    }
+    return out;
+}

@@ -17,6 +17,7 @@ Item {
     property bool revealed
     readonly property bool shouldBeActive: screenState.pages && (screenState.pagesSticky || revealed)
     property real offsetScale: shouldBeActive ? 0 : 1
+    readonly property Item strip: content.item  // Content, while loaded (Spread drops onto its cards)
 
     visible: offsetScale < 1
     anchors.topMargin: (-implicitHeight - 5) * offsetScale

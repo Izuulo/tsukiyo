@@ -32,6 +32,16 @@ Singleton {
         return Hypr.toplevels.values.filter(t => t.workspace?.id === wsId && t.lastIpcObject?.at && !t.lastIpcObject.hidden);
     }
 
+    // windowsOn in reading order (top to bottom, left to right): the Super+Tab spread lays them out that way
+    function spreadWindows(wsId: int): var {
+        return windowsOn(wsId).sort((a, b) => (a.lastIpcObject.at[1] - b.lastIpcObject.at[1]) || (a.lastIpcObject.at[0] - b.lastIpcObject.at[0]));
+    }
+
+    function focusWindow(address: string): void {
+        const addr = "0x" + String(address).replace(/^0x/, "");
+        Hypr.dispatch(Hypr.usingLua ? `hl.dsp.focus({ window = "address:${addr}" })` : `focuswindow address:${addr}`);
+    }
+
     function goTo(wsId: int): void {
         Hypr.focusWorkspace(wsId);
     }
