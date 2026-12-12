@@ -114,7 +114,6 @@ a user service. There is a plain-text fallback, so you can always get in.
 
 ## Gallery
 
-<!-- Run scripts/screenshots.sh (unlocked, on an empty workspace), check the shots, then swap this note for the table below.
 <div align="center">
 
 | | |
@@ -127,10 +126,6 @@ a user service. There is a plain-text fallback, so you can always get in.
 | <sub>Sidebar</sub> | <sub>Lock screen</sub> |
 
 </div>
--->
-
-> [!NOTE]
-> More screenshots are coming. For now, the lock screen is at the top.
 
 ## Install
 
