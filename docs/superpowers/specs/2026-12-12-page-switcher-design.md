@@ -32,7 +32,15 @@ Captures that Hyprland ends (resize, NVIDIA) are rebuilt every 0.5 s until frame
 
 - *Switching pages while open.* Ctrl+←/→ goes to the page beside the current one (in id order,
   `PageSwitcher.besideCurrent`); the spread slides the old page out and the new one in (two `SpreadLayer`s that
-  swap roles). In sticky mode the strip lists pages in id order (`pages.js` `spaces`), not by recent use.
+  swap roles). In sticky mode the strip lists the monitor's own pages, empty ones included (dimmed), by id
+  (`pages.js` `slots`), plus its other pages:
+  - *Linked monitors* (`hypr/hypr-user.lua`, as in yomichi): the main screen has workspaces 1-5, the side screen
+    6-10, as persistent workspace rules; pairs 1+6 ... 5+10 switch together (Super+K links / unlinks). The shell
+    reads each id's monitor from `hyprctl workspacerules -j` (again on `configreloaded`), labels both screens'
+    pages 1-5, never shows "New page", and a card dragged to another spot moves windows
+    (`tsukiyo_pages_move` in hypr-user.lua, both screens while linked) instead of renaming workspaces.
+  - *No rules*: the group the bar shows (`bar.workspaces.shown`, 1-5, 6-10, ...) minus pages in use on another
+    monitor; "New page" only when none of them is free; reordering renames workspace ids (below).
 - *Spring-loading.* Holding a dragged window over another page's card for 650 ms shows that page in the spread
   (`PageSwitcher.springPage`), so the window can be dropped among its windows. Hyprland only switches on release
   (switching while the button is held ends the shell's pointer grab), after the window has moved.
@@ -74,7 +82,7 @@ New module `shell/modules/pages/`:
 | `PageCard.qml` | One page, adapted from yomichi `DesktopCard.qml`: × to remove, sideways drag to reorder (sticky only). |
 | `MiniWindow.qml` | One window inside a card: `WindowCapture`, app-icon fallback. |
 | `Spread.qml`, `SpreadLayer.qml`, `SpreadWindow.qml` | The Mission Control spread: pointer and keyboard handling, page slide, peek; one layer of windows; one window tile. |
-| `shell/utils/scripts/pages.js` | Pure functions: `order`, `emptySlot`, `remember`, `step`, `openIndex`, `spread`, `spaces`, `neighbour`, `moveItem`, `renumber`, `insertIndex`, `nearest`. Tested by `tests/pages.test.mjs`. |
+| `shell/utils/scripts/pages.js` | Pure functions: `order`, `emptySlot`, `remember`, `step`, `openIndex`, `spread`, `spaces`, `slots`, `neighbour`, `moveItem`, `renumber`, `insertIndex`, `nearest`. Tested by `tests/pages.test.mjs`. |
 
 Most-recent order: the focus history lives in the `PageSwitcher` singleton (`shell/services/PageSwitcher.qml`),
 updated on Hyprland's `workspacev2` events (current id moved to the front); it also provides `pagesFor`,

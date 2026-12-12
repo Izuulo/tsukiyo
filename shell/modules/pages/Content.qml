@@ -8,7 +8,8 @@ import qs.components
 import qs.services
 import "../../utils/scripts/pages.js" as PageList
 
-// The strip: one PageCard per page, the empty card last. Sticky mode (Super+Tab): a window dragged (a card's
+// The strip: one PageCard per page, then a "New page" card (Alt+Tab always; Super+Tab when none of its slots is
+// free). Sticky mode (Super+Tab): a window dragged (a card's
 // mini window or one from the spread, on any screen) drops onto a card here; the drag lives in PageSwitcher and
 // its ghost in Spread.qml.
 Item {
@@ -20,7 +21,7 @@ Item {
     readonly property HyprlandMonitor monitor: Hypr.monitorFor(screen)
     // the page the spread shows (spring-loading can show one before Hyprland switches to it)
     readonly property int shownPage: PageSwitcher.springScreen === screen && PageSwitcher.springPage > 0 ? PageSwitcher.springPage : (monitor?.activeWorkspace?.id ?? -1)
-    // Super+Tab: pages by number, like macOS spaces; Alt+Tab: most recent first
+    // Super+Tab: the bar's group of pages by number, empty ones included; Alt+Tab: most recent first
     readonly property var livePages: screenState.pagesSticky ? PageSwitcher.spacesFor(monitor) : PageSwitcher.pagesFor(monitor)
     // the list holds still while the strip closes (no reshuffle / highlight jump as it fades)
     property var pages: []
@@ -30,7 +31,8 @@ Item {
     readonly property real cardW: Math.min(120 * aspect, availableW / Math.max(1, pages.length))
     readonly property real cardH: cardW / aspect
     readonly property real step: cardW + row.spacing
-    readonly property int realCount: pages.length - 1     // without the empty card
+    property int realCount: 0           // cards before the "New page" card
+
 
     // ---- dragging cards to reorder pages (sticky mode) ----
     property int dragFrom: -1           // index of the card held
@@ -38,6 +40,11 @@ Item {
     readonly property int dragTo: dragFrom < 0 ? -1 : Math.min(realCount - 1, PageList.insertIndex(pages.slice(0, realCount).map((_, i) => i * step + cardW / 2), dragFrom, dragFrom * step + cardW / 2 + dragDx))
     // a dropped order, shown until Hyprland reports the renumbered pages (so the cards don't jump back first)
     property var pending: null
+
+    function setPages(list: var): void {
+        realCount = screenState.pagesSticky ? PageSwitcher.slotsFor(monitor).filter(id => list.includes(id)).length : list.length - 1;
+        pages = list;
+    }
 
     // where card i sits while another is dragged: the ones between its old and new spot make room
     function shiftFor(i: int): real {
@@ -57,6 +64,9 @@ Item {
         dragDx = 0;
         if (from < 0 || to < 0 || to === from)
             return;
+        // linked monitors: the windows move and the numbers stay put, so the live list is already right
+        if (PageSwitcher.movePage(monitor, pages[from], pages[to]))
+            return;
         const order = PageList.moveItem(pages.slice(0, realCount), from, to);
         pending = order;
         pages = order.concat(pages.slice(realCount));
@@ -67,7 +77,7 @@ Item {
     // the number a card shows: while a dropped order is pending, the number its spot will get
     function labelFor(index: int, pageId: int): int {
         if (!pending || index >= pending.length)
-            return pageId;
+            return PageSwitcher.labelFor(monitor, pageId);
         return pending.slice().sort((a, b) => a - b)[index];
     }
 
@@ -97,14 +107,14 @@ Item {
             pending = null;
             pendingTimeout.stop();
         }
-        pages = livePages;
+        setPages(livePages);
     }
 
     // the keyboard (Esc, arrows) goes to the spread (Spread.qml); Alt+Tab never takes it
 
     // lastIpcObject (window positions) only updates on refresh
     Component.onCompleted: {
-        pages = livePages;
+        setPages(livePages);
         Hyprland.refreshWorkspaces();
         Hyprland.refreshToplevels();
     }
@@ -116,7 +126,7 @@ Item {
         interval: 1500
         onTriggered: {
             root.pending = null;
-            root.pages = root.livePages;
+            root.setPages(root.livePages);
         }
     }
 
@@ -136,7 +146,7 @@ Item {
 
                 strip: root
                 pageId: modelData
-                empty: index === root.pages.length - 1
+                empty: index >= root.realCount
                 selected: root.screenState.pagesSticky ? modelData === root.shownPage : index === root.screenState.pagesIndex
             }
         }

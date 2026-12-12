@@ -7,7 +7,7 @@ import qs.components
 import qs.services
 
 // A page in the strip (after yomichi's overview DesktopCard): the wallpaper with the page's windows at their
-// real spots. Click = go there. The empty card (last) is a dimmed wallpaper with a +.
+// real spots. Click = go there. A page without windows is a dimmed wallpaper; the "New page" card (last) adds a +.
 // Super+Tab, like macOS spaces: hover = an x that removes the page (its windows join the page to its left);
 // drag sideways = move the page to another spot (the pages are renumbered to match).
 Item {
@@ -15,12 +15,14 @@ Item {
 
     required property Item strip     // Content
     required property int pageId
-    required property bool empty
+    required property bool empty     // the "New page" card
     required property bool selected
     required property int index
 
     readonly property bool sticky: strip.screenState.pagesSticky
     readonly property bool held: strip.dragFrom === index
+    readonly property var windows: empty ? [] : PageSwitcher.windowsOn(pageId)
+    readonly property bool vacant: empty || windows.length === 0
 
     readonly property bool dropHot: PageSwitcher.dragWindow !== null && PageSwitcher.dropOnCard && PageSwitcher.dropScreen === strip.screen && PageSwitcher.dropTarget === pageId && PageSwitcher.dragWindow.workspace?.id !== pageId
     readonly property real s: strip.cardW / Math.max(1, strip.screen.width)
@@ -62,12 +64,12 @@ Item {
             fillMode: Image.PreserveAspectCrop
             sourceSize: Qt.size(card.strip.cardW * 2, card.strip.cardH * 2)
             asynchronous: true
-            opacity: card.empty ? 0.35 : 1
+            opacity: card.vacant ? 0.35 : 1
         }
 
         Repeater {
             model: ScriptModel {
-                values: card.empty ? [] : PageSwitcher.windowsOn(card.pageId)
+                values: card.windows
             }
 
             MiniWindow {
@@ -119,7 +121,7 @@ Item {
 
     DragHandler {
         target: null
-        enabled: card.sticky && !card.empty && card.strip.realCount > 1 && PageSwitcher.canReorder
+        enabled: card.sticky && !card.vacant && card.strip.realCount > 1 && PageSwitcher.canReorder
         yAxis.enabled: false
         dragThreshold: 8
 
@@ -144,7 +146,7 @@ Item {
         width: 22
         height: 22
         radius: width / 2
-        visible: card.sticky && !card.empty && card.strip.realCount > 1 && card.strip.dragFrom < 0 && (hover.hovered || closeHover.hovered)
+        visible: card.sticky && !card.vacant && card.strip.realCount > 1 && card.strip.dragFrom < 0 && (hover.hovered || closeHover.hovered)
         color: closeHover.hovered ? Colours.palette.m3error : Colours.palette.m3surfaceContainerHighest
         border.width: 1
         border.color: Qt.alpha(Colours.palette.m3outline, 0.6)
