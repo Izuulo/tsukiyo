@@ -183,16 +183,13 @@ Scope {
         onPressed: {
             if (root.hasFullscreen)
                 return;
-            const s = ShellState.forActive();
-            if (!s)
-                return;
-            if (s.pages && s.pagesSticky) {
-                s.pages = false;
+            if (PageSwitcher.stickyOpen) {
+                PageSwitcher.closeSticky();
                 return;
             }
-            s.pagesSticky = true;
-            s.pagesIndex = 0;
-            s.pages = true;
+            const s = ShellState.forActive();
+            if (s)
+                PageSwitcher.openSticky(s.modelData);
         }
     }
 

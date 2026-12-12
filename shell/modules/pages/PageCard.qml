@@ -16,7 +16,7 @@ Item {
     required property bool empty
     required property bool selected
 
-    readonly property bool dropHot: strip.dragWindow !== null && strip.dropTarget === pageId && strip.dragWindow.workspace?.id !== pageId
+    readonly property bool dropHot: PageSwitcher.dragWindow !== null && PageSwitcher.dropOnCard && PageSwitcher.dropScreen === strip.screen && PageSwitcher.dropTarget === pageId && PageSwitcher.dragWindow.workspace?.id !== pageId
     readonly property real s: strip.cardW / Math.max(1, strip.screen.width)
 
     implicitWidth: strip.cardW
