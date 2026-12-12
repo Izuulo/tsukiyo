@@ -1,0 +1,107 @@
+pragma ComponentBehavior: Bound
+
+import QtQuick
+import Quickshell
+import Quickshell.Hyprland
+import Quickshell.Wayland
+import Caelestia.Config
+import qs.components
+import qs.services
+
+// The strip: one PageCard per page, the empty card last. Sticky mode (Super+Tab): a mini window dragged
+// onto another card moves there (PageSwitcher.moveWindow); a ghost follows the pointer.
+Item {
+    id: root
+
+    required property ShellScreen screen
+    required property ScreenState screenState
+
+    readonly property HyprlandMonitor monitor: Hypr.monitorFor(screen)
+    readonly property var pages: PageSwitcher.pagesFor(monitor)
+    readonly property real cardH: 120
+    readonly property real cardW: cardH * screen.width / Math.max(1, screen.height)
+
+    property HyprlandToplevel dragWindow: null
+    property int dropTarget: -1
+    property real dragX
+    property real dragY
+
+    function choose(wsId: int): void {
+        screenState.pages = false;
+        if (wsId !== monitor?.activeWorkspace?.id)
+            PageSwitcher.goTo(wsId);
+    }
+
+    // x, y in this item's coordinates
+    function dragOver(toplevel: HyprlandToplevel, x: real, y: real): void {
+        dragWindow = toplevel;
+        dragX = x;
+        dragY = y;
+        const p = mapToItem(row, x, y);
+        const card = row.childAt(p.x, p.y) as PageCard;
+        dropTarget = card ? card.pageId : -1;
+    }
+
+    function drop(): void {
+        const w = dragWindow;
+        const target = dropTarget;
+        dragWindow = null;
+        dropTarget = -1;
+        if (w && target > 0 && target !== w.workspace?.id)
+            PageSwitcher.moveWindow(w.address, target);
+    }
+
+    implicitWidth: row.implicitWidth + Tokens.padding.large * 2
+    implicitHeight: row.implicitHeight + Tokens.padding.large * 2
+
+    focus: true
+    Keys.onEscapePressed: screenState.pages = false
+
+    // lastIpcObject (window positions) only updates on refresh
+    Component.onCompleted: {
+        Hyprland.refreshWorkspaces();
+        Hyprland.refreshToplevels();
+    }
+
+    Row {
+        id: row
+
+        anchors.centerIn: parent
+        spacing: Tokens.spacing.medium
+
+        Repeater {
+            model: ScriptModel {
+                values: root.pages
+            }
+
+            PageCard {
+                required property int modelData
+                required property int index
+
+                strip: root
+                pageId: modelData
+                empty: index === root.pages.length - 1
+                selected: index === root.screenState.pagesIndex
+            }
+        }
+    }
+
+    // the dragged window, following the pointer
+    StyledClippingRect {
+        visible: root.dragWindow !== null
+        x: root.dragX - width / 2
+        y: root.dragY - height / 2
+        z: 100
+        width: root.cardW * 0.45
+        height: root.cardH * 0.45
+        radius: Tokens.rounding.medium
+        color: Colours.tPalette.m3surfaceContainerHigh
+        opacity: 0.9
+
+        ScreencopyView {
+            anchors.fill: parent
+            captureSource: root.dragWindow?.wayland ?? null // qmllint disable unresolved-type
+            live: true
+        }
+    }
+}
