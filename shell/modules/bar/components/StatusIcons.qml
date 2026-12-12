@@ -57,6 +57,15 @@ StyledRect {
 
         spacing: 0
 
+        // tsukiyo: linked workspaces (click toggles), first in the group; nothing when there's nothing to link
+        WorkspaceLinkIcon {
+            readonly property string name: ""   // no popout (Bar.checkPopout)
+
+            Layout.alignment: Qt.AlignHCenter
+            Layout.bottomMargin: WorkspaceLink.available && root.firstPresent >= 0 ? root.spacing / 2 : 0
+            colour: root.colour
+        }
+
         Repeater {
             model: ScriptModel {
                 id: model

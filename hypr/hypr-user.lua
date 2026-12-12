@@ -93,9 +93,11 @@ local function toggle_link()
     linked = not linked
     if linked then os.remove(UNLINKED_FLAG) else local f = io.open(UNLINKED_FLAG, "w"); if f then f:close() end end
     if linked then sync_linked(true) end   -- snap the side screen to the main screen's pair right away
+    -- no -i: the shell picks a Material link / link_off icon from the summary (Icons.qml notifIconRules)
     hl.exec_cmd(linked
-        and "notify-send -a workspaces -r 4242 -t 1600 -i link 'Workspaces linked' 'Both monitors switch together'"
-        or  "notify-send -a workspaces -r 4242 -t 1600 -i link-broken 'Workspaces unlinked' 'Each monitor switches on its own'")
+        and "notify-send -a workspaces -r 4242 -t 1600 'Workspaces linked' 'Both monitors switch together'"
+        or  "notify-send -a workspaces -r 4242 -t 1600 'Workspaces unlinked' 'Each monitor switches on its own'")
+    hl.exec_cmd("qs -c caelestia ipc call workspaceLink refresh")   -- the bar's link icon and the quick toggle
 end
 toggle_workspace_link = toggle_link   -- global: hyprctl eval "toggle_workspace_link()"
 
