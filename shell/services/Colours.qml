@@ -8,6 +8,7 @@ import Caelestia.Config
 import Caelestia.Images
 import qs.services
 import qs.utils
+import "../utils/scripts/glass.js" as Glass
 
 Singleton {
     id: root
@@ -25,6 +26,8 @@ Singleton {
     readonly property M3Palette preview: M3Palette {}
     readonly property Transparency transparency: Transparency {}
     readonly property alias wallLuminance: analyser.luminance
+    // Izuulo/caelestia: how bright the wallpaper is behind the panels (0-1, NaN until measured), for dark glass
+    property real panelLuminance: NaN
 
     property bool cooldownPending
     property real lastBaseTransparency
@@ -105,7 +108,10 @@ Singleton {
         }
     }
 
-    Component.onCompleted: root.requestReloadHyprRules()
+    Component.onCompleted: {
+        root.requestReloadHyprRules();
+        root.measurePanels();
+    }
 
     Connections {
         function onConfigReloaded(): void {
@@ -126,6 +132,30 @@ Singleton {
         id: analyser
 
         source: Wallpapers.current
+    }
+
+    // Izuulo/caelestia: measures panelLuminance for each wallpaper (a still, or a video / scene's first frame)
+    Connections {
+        function onCurrentChanged(): void {
+            root.measurePanels();
+        }
+
+        target: Wallpapers
+    }
+
+    function measurePanels(): void {
+        panelLuminanceProc.running = false;
+        if (Wallpapers.current)
+            panelLuminanceProc.running = true;
+    }
+
+    Process {
+        id: panelLuminanceProc
+
+        command: ["python3", "-I", Quickshell.shellPath("assets/panel-luminance.py"), Wallpapers.current]
+        stdout: StdioCollector {
+            onStreamFinished: root.panelLuminance = parseFloat(text) // NaN on a failure: glass stays as configured
+        }
     }
 
     Timer {
@@ -150,8 +180,8 @@ Singleton {
 
     component Transparency: QtObject {
         readonly property bool enabled: Tokens.transparency.enabled
-        // light glass is more opaque: dark text on a busy blurred picture needs it
-        readonly property real base: Math.max(0, Math.min(1, Tokens.transparency.base + (root.light ? 0.2 : 0)))
+        // light glass is more opaque, and dark glass over a bright wallpaper: see utils/scripts/glass.js
+        readonly property real base: Glass.base(Tokens.transparency.base, root.light, root.panelLuminance)
         readonly property real layers: Math.max(0, Math.min(1, Tokens.transparency.layers))
 
         onEnabledChanged: {
