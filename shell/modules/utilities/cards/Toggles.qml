@@ -21,7 +21,7 @@ StyledRect {
     readonly property var quickToggles: {
         const seenIds = new Set();
 
-        return Config.utilities.quickToggles.values.filter(item => {
+        const list = Config.utilities.quickToggles.values.filter(item => {
             if (!item.enabled)
                 return false;
 
@@ -36,6 +36,13 @@ StyledRect {
             seenIds.add(item.id);
             return true;
         });
+        // tsukiyo: link / unlink the monitors' workspaces (Super+K), when there's something to link
+        if (WorkspaceLink.available && !seenIds.has("workspaceLink"))
+            list.push({
+                id: "workspaceLink",
+                enabled: true
+            });
+        return list;
     }
     readonly property int splitIndex: Math.ceil(quickToggles.length / 2)
     readonly property bool needExtraRow: quickToggles.length > 6
@@ -137,6 +144,14 @@ StyledRect {
                         icon: "notifications_off"
                         checked: Notifs.dnd
                         onClicked: Notifs.dnd = !Notifs.dnd
+                    }
+                }
+                DelegateChoice {
+                    roleValue: "workspaceLink"
+                    delegate: Toggle {
+                        icon: WorkspaceLink.linked ? "link" : "link_off"
+                        checked: WorkspaceLink.linked
+                        onClicked: WorkspaceLink.toggle()
                     }
                 }
                 DelegateChoice {

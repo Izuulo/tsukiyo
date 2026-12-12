@@ -107,7 +107,9 @@ Singleton {
         [["update"], "update"],
         [["unable to"], "deployed_code_alert"],
         [["profile"], "person"],
-        [["file"], "folder_copy"]
+        [["file"], "folder_copy"],
+        [["workspaces unlinked"], "link_off"],   // tsukiyo: Super+K (hypr-user.lua); before "linked", which it contains
+        [["workspaces linked"], "link"]
     ]
     // qmlformat on
 
