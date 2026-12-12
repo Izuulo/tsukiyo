@@ -9,7 +9,8 @@ import qs.components
 import qs.services
 
 // The strip: one PageCard per page, the empty card last. Sticky mode (Super+Tab): a mini window dragged
-// onto another card moves there (PageSwitcher.moveWindow); a ghost follows the pointer.
+// onto another card moves there (PageSwitcher.moveWindow); a ghost follows the pointer. Windows dragged out of the
+// spread below the strip (Spread.qml) drop here the same way.
 Item {
     id: root
 
@@ -27,6 +28,7 @@ Item {
     readonly property real cardH: cardW / aspect
 
     property HyprlandToplevel dragWindow: null
+    property bool dragFromSpread    // a spread window draws itself under the pointer: no ghost here
     property int dropTarget: -1
     property real dragX
     property real dragY
@@ -38,8 +40,9 @@ Item {
     }
 
     // x, y in this item's coordinates
-    function dragOver(toplevel: HyprlandToplevel, x: real, y: real): void {
+    function dragOver(toplevel: HyprlandToplevel, x: real, y: real, fromSpread: bool): void {
         dragWindow = toplevel;
+        dragFromSpread = fromSpread;
         dragX = x;
         dragY = y;
         const p = mapToItem(row, x, y);
@@ -52,13 +55,17 @@ Item {
         dropTarget = -1;
     }
 
-    function drop(): void {
+    // true if the window was sent to another page
+    function drop(): bool {
         const w = dragWindow;
         const target = dropTarget;
         dragWindow = null;
         dropTarget = -1;
-        if (w && target > 0 && target !== w.workspace?.id)
+        if (w && target > 0 && target !== w.workspace?.id) {
             PageSwitcher.moveWindow(w.address, target);
+            return true;
+        }
+        return false;
     }
 
     implicitWidth: row.implicitWidth + Tokens.padding.large * 2
@@ -115,7 +122,7 @@ Item {
 
     // the dragged window, following the pointer
     StyledClippingRect {
-        visible: root.dragWindow !== null
+        visible: root.dragWindow !== null && !root.dragFromSpread
         x: root.dragX - width / 2
         y: root.dragY - height / 2
         z: 100

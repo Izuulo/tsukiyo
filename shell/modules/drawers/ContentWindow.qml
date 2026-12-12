@@ -150,6 +150,28 @@ StyledWindow {
         }
     }
 
+    // tsukiyo: Super+Tab spread (modules/pages/Spread.qml): the dimmed wallpaper hides the real windows while their
+    // copies are spread out, fading in as they shrink away (at 0 the copies sit exactly on the real windows)
+    Item {
+        anchors.fill: parent
+        opacity: panels.pagesSpread.p
+        visible: opacity > 0
+
+        Image {
+            anchors.fill: parent
+            source: Wallpapers.current
+            fillMode: Image.PreserveAspectCrop
+            sourceSize: Qt.size(root.width, root.height)
+            asynchronous: true
+        }
+
+        Rectangle {
+            anchors.fill: parent
+            color: Colours.palette.m3scrim
+            opacity: 0.35
+        }
+    }
+
     Item {
         anchors.fill: parent
         opacity: root.surfaceColour.a

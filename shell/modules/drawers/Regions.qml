@@ -33,6 +33,13 @@ Region {
         height: panel.height * (1 - root.panels.pages.offsetScale) + root.borderThickness
     }
 
+    // the Super+Tab spread takes the whole screen while it shows
+    R {
+        panel: root.panels.pagesSpread
+        width: panel.visible ? panel.width : 0
+        height: panel.visible ? panel.height : 0
+    }
+
     R {
         panel: root.panels.launcher
         y: root.win.height - height

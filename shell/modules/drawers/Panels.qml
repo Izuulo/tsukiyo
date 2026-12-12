@@ -30,6 +30,7 @@ Item {
     readonly property alias launcher: launcher
     readonly property alias dashboard: dashboard
     readonly property alias pages: pages
+    readonly property alias pagesSpread: pagesSpread
     readonly property alias popouts: popoutsWrapper.content
     readonly property alias popoutsWrapper: popoutsWrapper
     readonly property alias utilities: utilities
@@ -126,6 +127,19 @@ Item {
 
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.top: parent.top
+    }
+
+    // Super+Tab: the current page's windows spread out below the strip, draggable onto its cards (after the
+    // strip, so a dragged window draws over the cards)
+    Pages.Spread {
+        id: pagesSpread
+
+        anchors.fill: parent
+        screen: root.screen
+        screenState: root.screenState
+        pages: pages
+        originX: root.bar.implicitWidth
+        originY: root.borderThickness
     }
 
     BarPopouts.ClipWrapper {

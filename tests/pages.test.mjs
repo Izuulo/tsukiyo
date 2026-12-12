@@ -9,8 +9,8 @@ import vm from "node:vm";
 const here = dirname(fileURLToPath(import.meta.url));
 const src = readFileSync(join(here, "../shell/utils/scripts/pages.js"), "utf8").replace(/^\.pragma.*$/m, "");
 const ctx = vm.createContext({});
-vm.runInContext(`${src}\nthis.api = { order, emptySlot, remember, step, openIndex };`, ctx);
-const { order, emptySlot, remember, step, openIndex } = ctx.api;
+vm.runInContext(`${src}\nthis.api = { order, emptySlot, remember, step, openIndex, spread };`, ctx);
+const { order, emptySlot, remember, step, openIndex, spread } = ctx.api;
 // arrays made inside the vm have another Array prototype: compare as JSON
 const same = (a, b) => assert.deepEqual(JSON.parse(JSON.stringify(a)), b);
 
@@ -59,4 +59,48 @@ test("opening selects the previous page (Shift: the least recent)", () => {
     assert.equal(openIndex(0, 1), 0);
     assert.equal(openIndex(3, -1), 2);
     assert.equal(openIndex(1, -1), 0);
+});
+
+const area = { x: 0, y: 0, w: 1000, h: 600 };
+
+test("spread: nothing to lay out", () => {
+    same(spread([], area, 20, 0), []);
+});
+
+test("spread: one window is centred and never upscaled", () => {
+    same(spread([{ w: 400, h: 300 }], area, 20, 0), [{ x: 300, y: 150, w: 400, h: 300 }]);
+});
+
+test("spread: maxScale shrinks even a window that would fit", () => {
+    same(spread([{ w: 400, h: 300 }], area, 20, 0, 0.5), [{ x: 400, y: 225, w: 200, h: 150 }]);
+});
+
+test("spread: a big window shrinks to fit, keeping its shape", () => {
+    const [s] = spread([{ w: 2000, h: 1000 }], area, 20, 0);
+    assert.equal(s.w, 1000);
+    assert.equal(s.h, 500);
+    assert.equal(s.x, 0);
+    assert.equal(s.y, 50);
+});
+
+test("spread: slots stay inside the area and never overlap", () => {
+    const sizes = Array.from({ length: 7 }, (_, i) => ({ w: 1920 - i * 100, h: 1080 - i * 50 }));
+    const out = spread(sizes, { x: 50, y: 100, w: 1600, h: 800 }, 30, 24);
+    assert.equal(out.length, 7);
+    for (const s of out) {
+        assert.ok(s.x >= 50 - 1e-6 && s.x + s.w <= 1650 + 1e-6, "inside horizontally");
+        assert.ok(s.y >= 100 - 1e-6 && s.y + s.h <= 900 + 1e-6, "inside vertically");
+    }
+    for (let i = 0; i < out.length; i++)
+        for (let j = i + 1; j < out.length; j++) {
+            const a = out[i], b = out[j];
+            const apart = a.x + a.w <= b.x + 1e-6 || b.x + b.w <= a.x + 1e-6 || a.y + a.h <= b.y + 1e-6 || b.y + b.h <= a.y + 1e-6;
+            assert.ok(apart, `slots ${i} and ${j} overlap`);
+        }
+});
+
+test("spread: two wide windows on a wide area sit side by side", () => {
+    const out = spread([{ w: 1600, h: 900 }, { w: 1600, h: 900 }], { x: 0, y: 0, w: 2000, h: 600 }, 20, 0);
+    assert.equal(out[0].y, out[1].y);
+    assert.ok(out[0].x < out[1].x);
 });
