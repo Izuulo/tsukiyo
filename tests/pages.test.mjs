@@ -9,8 +9,8 @@ import vm from "node:vm";
 const here = dirname(fileURLToPath(import.meta.url));
 const src = readFileSync(join(here, "../shell/utils/scripts/pages.js"), "utf8").replace(/^\.pragma.*$/m, "");
 const ctx = vm.createContext({});
-vm.runInContext(`${src}\nthis.api = { order, emptySlot, remember, step, openIndex, spread, spaces, neighbour, moveItem, renumber, insertIndex, nearest };`, ctx);
-const { order, emptySlot, remember, step, openIndex, spread, spaces, neighbour, moveItem, renumber, insertIndex, nearest } = ctx.api;
+vm.runInContext(`${src}\nthis.api = { order, emptySlot, remember, step, openIndex, spread, spaces, neighbour, moveItem, renumber, insertIndex, nearest, slots };`, ctx);
+const { order, emptySlot, remember, step, openIndex, spread, spaces, neighbour, moveItem, renumber, insertIndex, nearest, slots } = ctx.api;
 // arrays made inside the vm have another Array prototype: compare as JSON
 const same = (a, b) => assert.deepEqual(JSON.parse(JSON.stringify(a)), b);
 
@@ -149,4 +149,19 @@ test("nearest: arrow keys move to the closest window that way", () => {
     assert.equal(nearest(slots, 1, "right"), 1);  // nothing that way: stay
     assert.equal(nearest(slots, -1, "right"), 0); // nothing selected yet: the first
     assert.equal(nearest([], -1, "left"), -1);
+});
+
+test("slots: the bar's group of the current page, empty ones included", () => {
+    same(slots(3, 5, [3], []), [1, 2, 3, 4, 5]);
+    same(slots(7, 5, [7], []), [6, 7, 8, 9, 10]);
+});
+
+test("slots: a monitor with its own workspaces (linked, from Hyprland's rules) shows just those, plus its others", () => {
+    same(slots(7, 5, [7, 12], [1, 2], [6, 7, 8, 9, 10]), [6, 7, 8, 9, 10, 12]);
+    same(slots(2, 5, [2], [6], [1, 2, 3, 4, 5]), [1, 2, 3, 4, 5]);
+});
+
+test("slots: pages living on another monitor are left out, this monitor's pages outside the group kept", () => {
+    same(slots(2, 5, [2, 3, 12], [1]), [2, 3, 4, 5, 12]);
+    same(slots(2, 5, [-98, 2], []), [1, 2, 3, 4, 5]);
 });

@@ -168,3 +168,25 @@ function nearest(slots, sel, dir) {
     });
     return best;
 }
+
+// Super+Tab's pages for a monitor, by id, empty ones included: its own workspaces (`home`, from Hyprland's
+// workspace rules: linked monitors) when it has any, else the group of `shown` ids around the current page like
+// the bar shows them (1-5, 6-10, ...) minus pages living on another monitor (`elsewhere`); plus this monitor's
+// other pages (`here`).
+function slots(current, shown, here, elsewhere, home) {
+    if (home && home.length > 0) {
+        const set = new Set(home.concat(here.filter(id => id > 0)));
+        if (current > 0)
+            set.add(current);
+        return Array.from(set).sort((a, b) => a - b);
+    }
+    const n = Math.max(1, shown);
+    const start = Math.floor((Math.max(1, current) - 1) / n) * n + 1;
+    const set = new Set(here.filter(id => id > 0));
+    for (let id = start; id < start + n; id++)
+        if (!elsewhere.includes(id))
+            set.add(id);
+    if (current > 0)
+        set.add(current);
+    return Array.from(set).sort((a, b) => a - b);
+}

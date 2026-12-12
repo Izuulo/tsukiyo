@@ -27,6 +27,7 @@ return {
     kbScreenshot         = "CTRL + Print",                 -- was Print (now hypr/shared/scripts/screenshot.sh)
     kbScreenshotFreeze   = "SUPER + CTRL + SHIFT + S",     -- was Super+Shift+S (now the shared region shot)
     kbClipboard          = "SUPER + CTRL + V",             -- was Super+V (now Spotlight's clipboard)
+    kbShowPanels         = "SUPER + ALT + K",              -- was Super+K (now link / unlink the monitors' workspaces)
     kbSpecialWs          = "CTRL + SUPER + S",             -- toggle-and-launch versions; Super+S/M/D/Ctrl+Shift+Esc
     kbMusicWs            = "CTRL + SUPER + M",             --   are the plain toggles now
     kbCommunicationWs    = "CTRL + SUPER + D",

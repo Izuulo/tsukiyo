@@ -3,6 +3,8 @@ pragma Singleton
 import QtQuick
 import Quickshell
 import Quickshell.Hyprland
+import Quickshell.Io
+import Caelestia.Config
 import "../utils/scripts/pages.js" as PageList
 
 // tsukiyo: workspace history and page lists for the Alt+Tab page switcher (modules/pages, modules/Shortcuts.qml),
@@ -29,17 +31,50 @@ Singleton {
         return PageList.order(occupied, history, current).concat([PageList.emptySlot(used)]);
     }
 
-    // Super+Tab's strip: this monitor's pages by id (like macOS spaces), then the empty card's workspace
+    // a workspace with windows, or one a monitor is showing
+    function inUse(w: HyprlandWorkspace): bool {
+        return w.toplevels.values.length > 0 || Hypr.monitors.values.some(m => m.activeWorkspace === w);
+    }
+
+    // Workspace id -> monitor name, from Hyprland's workspace rules (tsukiyo's linked workspaces,
+    // hypr/hypr-user.lua: 1-5 on the main screen, 6-10 on the side one). Read again on every config reload.
+    property var ruleMonitors: ({})
+
+    // the workspaces a monitor's rules give it, by id ([] = none: Caelestia's shared numbering)
+    function homeFor(monitor: HyprlandMonitor): var {
+        const name = monitor?.name ?? "";
+        return Object.keys(ruleMonitors).filter(id => ruleMonitors[id] === name).map(Number).sort((a, b) => a - b);
+    }
+
+    // the number a page shows: its place among its monitor's own workspaces (1-5 on both screens while they're
+    // linked pairs), else its id
+    function labelFor(monitor: HyprlandMonitor, wsId: int): int {
+        const i = homeFor(monitor).indexOf(wsId);
+        return i >= 0 ? i + 1 : wsId;
+    }
+
+    // Super+Tab's pages for a monitor, by id, empty ones included: its own workspaces (linked monitors), else the
+    // group the bar shows (1-5, 6-10, ...) minus pages in use on another monitor; plus its other pages
+    function slotsFor(monitor: HyprlandMonitor): var {
+        const all = Hypr.workspaces.values.filter(w => w.id > 0 && inUse(w));
+        const here = all.filter(w => w.monitor === monitor).map(w => w.id);
+        const elsewhere = all.filter(w => w.monitor !== monitor).map(w => w.id);
+        return PageList.slots(monitor?.activeWorkspace?.id ?? -1, GlobalConfig.bar.workspaces.shown, here, elsewhere, homeFor(monitor));
+    }
+
+    // Super+Tab's strip: slotsFor, then a "New page" card when none of them is free (the lowest free id); never
+    // for a monitor with its own workspaces (it has its five)
     function spacesFor(monitor: HyprlandMonitor): var {
-        const all = Hypr.workspaces.values;
-        const occupied = all.filter(w => w.monitor === monitor && w.toplevels.values.length > 0).map(w => w.id);
-        const used = all.filter(w => w.toplevels.values.length > 0 || Hypr.monitors.values.some(m => m.activeWorkspace === w)).map(w => w.id);
-        return PageList.spaces(occupied, monitor?.activeWorkspace?.id ?? -1).concat([PageList.emptySlot(used)]);
+        const list = slotsFor(monitor);
+        if (homeFor(monitor).length > 0)
+            return list;
+        const free = PageList.emptySlot(Hypr.workspaces.values.filter(w => inUse(w)).map(w => w.id));
+        return list.includes(free) || list.some(id => !Hypr.workspaces.values.some(w => w.id === id && inUse(w))) ? list : list.concat([free]);
     }
 
     // the page to the left (dir -1) / right (+1) of the current one on this monitor, -1 at the ends
     function besideCurrent(monitor: HyprlandMonitor, dir: int): int {
-        const order = spacesFor(monitor).slice(0, -1);
+        const order = slotsFor(monitor);
         const i = order.indexOf(monitor?.activeWorkspace?.id ?? -1);
         const j = i + dir;
         return i >= 0 && j >= 0 && j < order.length ? order[j] : -1;
@@ -47,8 +82,9 @@ Singleton {
 
     // remove a page (the strip's x): its windows join the page to its left (else right), like closing a macOS space
     function removePage(monitor: HyprlandMonitor, wsId: int): void {
-        const order = spacesFor(monitor).slice(0, -1);
-        const to = PageList.neighbour(order, wsId);
+        // to a page that's in use: an empty slot beside it would just get them back
+        const used = Hypr.workspaces.values.filter(w => w.monitor === monitor && w.id > 0 && inUse(w)).map(w => w.id);
+        const to = PageList.neighbour(PageList.spaces(used, monitor?.activeWorkspace?.id ?? -1), wsId);
         if (to < 0)
             return;
         if (monitor?.activeWorkspace?.id === wsId)
@@ -59,10 +95,24 @@ Singleton {
 
     readonly property bool canReorder: Hypr.usingLua
 
+    // A card dragged from page `fromId`'s spot to page `toId`'s. Linked monitors (both its own workspaces): the
+    // windows move, through hypr-user.lua's tsukiyo_pages_move (both screens' halves while linked); returns true.
+    // Else the pages swap ids (reorderPages); returns false.
+    function movePage(monitor: HyprlandMonitor, fromId: int, toId: int): bool {
+        const home = homeFor(monitor);
+        const a = home.indexOf(fromId), b = home.indexOf(toId);
+        if (a < 0 || b < 0 || !Hypr.usingLua)
+            return false;
+        Hypr.extras.message(`eval tsukiyo_pages_move(${a + 1}, ${b + 1}, "${monitor.name}")`);
+        refreshSoon.restart();
+        return true;
+    }
+
     // the strip's cards dragged into a new order: the pages swap ids so their numbers (and Super+1..0) follow it.
     // Renamed through spare ids (1000+), as two workspaces can't share an id.
     function reorderPages(order: var): void {
-        const renames = PageList.renumber(order);
+        // an empty slot has no workspace to rename: its spot just ends up with a different (free) number
+        const renames = PageList.renumber(order).filter(([from]) => Hypr.workspaces.values.some(w => w.id === from));
         // only Lua Hyprland can change a workspace's id (the old dispatchers rename, which isn't the same)
         if (renames.length === 0 || !Hypr.usingLua)
             return;
@@ -259,13 +309,38 @@ Singleton {
         return moves;
     }
 
+    Process {
+        id: readRules
+
+        command: ["hyprctl", "workspacerules", "-j"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const map = {};
+                try {
+                    for (const r of JSON.parse(text))
+                        if (r.enabled !== false && r.monitor && /^[0-9]+$/.test(r.workspaceString ?? ""))
+                            map[Number(r.workspaceString)] = r.monitor;
+                } catch (e) {}
+                root.ruleMonitors = map;
+            }
+        }
+    }
+
     Connections {
         target: Hyprland
 
         function onFocusedWorkspaceChanged(): void {
             root.noteFocus();
         }
+
+        function onRawEvent(event: HyprlandEvent): void {
+            if (event.name === "configreloaded")
+                readRules.running = true;
+        }
     }
 
-    Component.onCompleted: noteFocus()
+    Component.onCompleted: {
+        noteFocus();
+        readRules.running = true;
+    }
 }
