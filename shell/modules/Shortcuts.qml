@@ -6,12 +6,53 @@ import Caelestia.Config
 import qs.components.misc
 import qs.services
 import qs.modules.nexus
+import "../utils/scripts/pages.js" as PageList
 
 Scope {
     id: root
 
     property bool launcherInterrupted
     readonly property bool hasFullscreen: Hypr.focusedWorkspace?.toplevels.values.some(t => t.lastIpcObject.fullscreen > 1) ?? false
+
+    // tsukiyo: page switcher (modules/pages). Alt+Tab opens it / steps; releasing Alt commits.
+    function stepPages(dir: int): void {
+        const mon = Hypr.focusedMonitor;
+        const pages = PageSwitcher.pagesFor(mon);
+        const real = pages.length - 1;
+        if (root.hasFullscreen) {
+            // no strip over fullscreen: flip straight to the previous (Shift: least recent) page
+            if (real > 1)
+                PageSwitcher.goTo(pages[PageList.openIndex(real, dir)]);
+            return;
+        }
+        const s = ShellState.forActive();
+        if (!s)
+            return;
+        if (!s.pages) {
+            s.pagesSticky = false;
+            s.pagesIndex = PageList.openIndex(real, dir);
+            s.pages = true;
+            return;
+        }
+        // Alt+Tab over the sticky strip: it becomes an Alt+Tab strip, so releasing Alt commits
+        s.pagesSticky = false;
+        s.pagesIndex = PageList.step(s.pagesIndex, pages.length, dir);
+    }
+
+    // Alt released: go to the selected page on whichever screen has the (non-sticky) strip open.
+    // Called from both the press and release events of the shortcut; the first call closes the strip, so the second is a no-op.
+    function commitPages(): void {
+        for (const screen of Quickshell.screens) {
+            const s = ShellState.forScreen(screen);
+            if (!s || !s.pages || s.pagesSticky)
+                continue;
+            const mon = Hypr.monitorFor(screen);
+            const id = PageSwitcher.pagesFor(mon)[s.pagesIndex];
+            s.pages = false;
+            if (id !== undefined && id !== mon?.activeWorkspace?.id)
+                PageSwitcher.goTo(id);
+        }
+    }
 
     // qmllint disable unresolved-type
     CustomShortcut {
@@ -106,6 +147,52 @@ Scope {
                 return;
             const screenState = ShellState.forActive();
             screenState.utilities = !screenState.utilities;
+        }
+    }
+
+    // qmllint disable unresolved-type
+    CustomShortcut {
+        // qmllint enable unresolved-type
+        name: "pagesNext"
+        description: "Page switcher: open / next page"
+        onPressed: root.stepPages(1)
+    }
+
+    // qmllint disable unresolved-type
+    CustomShortcut {
+        // qmllint enable unresolved-type
+        name: "pagesPrev"
+        description: "Page switcher: open / previous page"
+        onPressed: root.stepPages(-1)
+    }
+
+    // qmllint disable unresolved-type
+    CustomShortcut {
+        // qmllint enable unresolved-type
+        name: "pagesCommit"
+        description: "Page switcher: go to the selected page (Alt released)"
+        onPressed: root.commitPages()
+        onReleased: root.commitPages()
+    }
+
+    // qmllint disable unresolved-type
+    CustomShortcut {
+        // qmllint enable unresolved-type
+        name: "pagesToggle"
+        description: "Page switcher: open to drag windows between pages"
+        onPressed: {
+            if (root.hasFullscreen)
+                return;
+            const s = ShellState.forActive();
+            if (!s)
+                return;
+            if (s.pages && s.pagesSticky) {
+                s.pages = false;
+                return;
+            }
+            s.pagesSticky = true;
+            s.pagesIndex = 0;
+            s.pages = true;
         }
     }
 

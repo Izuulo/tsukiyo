@@ -94,8 +94,6 @@ return function(o)
     end
     bind("SUPER + B", function() toggle_lg_bottom() end)   -- float into the LG's bottom half (again: tile)
     bind("SUPER + J", hl.dsp.layout("togglesplit"))   -- flip the split
-    bind("ALT + TAB", hl.dsp.window.cycle_next(), rep)   -- next window
-    bind("SHIFT + ALT + TAB", hl.dsp.window.cycle_next({ next = false }), rep)   -- previous window
     for _, d in ipairs({ "left", "right", "up", "down" }) do
         bind("SUPER + " .. d, hl.dsp.focus({ direction = d }))   -- focus that way
         bind("SUPER + SHIFT + " .. d, hl.dsp.window.move({ direction = d }))   -- move window that way
@@ -117,6 +115,13 @@ return function(o)
     end
     bind("SUPER + Page_Down",  hl.dsp.focus({ workspace = "m+1" }))   -- next workspace
     bind("SUPER + Page_Up",    hl.dsp.focus({ workspace = "m-1" }))   -- previous workspace
+    bind("ALT + TAB", hl.dsp.global("caelestia:pagesNext"), rep)   -- page switcher: hold Alt, Tab steps, release goes there
+    bind("SHIFT + ALT + TAB", hl.dsp.global("caelestia:pagesPrev"), rep)   -- page switcher: step back
+    bind("ALT + ALT_L", hl.dsp.global("caelestia:pagesCommit"), { release = true, transparent = true })   -- page switcher: releasing Alt picks the page
+    bind("SHIFT + ALT + ALT_L", hl.dsp.global("caelestia:pagesCommit"), { release = true, transparent = true })   -- page switcher: same, Shift still held
+    bind("ALT + ALT_R", hl.dsp.global("caelestia:pagesCommit"), { release = true, transparent = true })   -- page switcher: releasing right Alt picks the page
+    bind("SHIFT + ALT + ALT_R", hl.dsp.global("caelestia:pagesCommit"), { release = true, transparent = true })   -- page switcher: same, Shift still held
+    bind("SUPER + TAB", hl.dsp.global("caelestia:pagesToggle"))   -- page switcher: stay open, drag windows between pages
     bind("CTRL + SUPER + Right", function() step(1) end)   -- next workspace (bounces at the end)
     bind("CTRL + SUPER + Left",  function() step(-1) end)   -- previous workspace (bounces at the end)
     bind("SUPER + mouse_down", function() step(1) end)   -- next workspace
