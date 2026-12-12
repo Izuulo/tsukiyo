@@ -19,10 +19,14 @@ Item {
     required property Item spread       // Spread
     required property var from          // real rect, in the spread's coordinates
     required property var to            // slot
+    required property int idx           // index in its page's list (keyboard selection)
+    required property bool current      // in the page shown (not the one sliding out)
 
     readonly property real p: spread.p
     readonly property Item strip: spread.pages.strip     // Content, or null
-    readonly property bool hovered: mouse.containsMouse && spread.shown
+    readonly property bool hovered: current && spread.hoverIdx === idx && spread.shown
+    readonly property bool selected: current && spread.sel === idx && spread.shown
+    readonly property bool lit: hovered || selected
 
     property bool dragging
     property bool moved                 // this press turned into a drag (so it's not a click)
@@ -34,13 +38,14 @@ Item {
     // over any card, its own page's too (dropping there does nothing, but it shrinks the same so it feels consistent)
     readonly property bool overCard: dragging && PageSwitcher.dropOnCard && PageSwitcher.dropScreen === spread.screen
     // the pointer is on another screen: the ghost over there takes over (Spread.qml)
-    readonly property bool away: dragging && PageSwitcher.pointerScreen !== spread.screen
+    // ...or its page slid out from under it (spring-loading): the ghost draws it
+    readonly property bool away: dragging && (PageSwitcher.pointerScreen !== spread.screen || !current)
 
     x: to.x
     y: to.y
     width: to.w
     height: to.h
-    z: dragging ? 10 : hovered ? 2 : 1
+    z: dragging ? 10 : lit ? 2 : 1
 
     transform: [
         Scale {
@@ -96,52 +101,36 @@ Item {
             PageSwitcher.cancelDrag();
     }
 
-    MouseArea {
-        id: mouse
+    // Pointer handling lives on the spread (one MouseArea that never hides, so a drag survives the page sliding
+    // away under it, see Spread.qml); it drives the tile through these. px, py in the tile's coordinates.
+    function startDrag(px: real, py: real): void {
+        press = Qt.point(px, py);
+        ptr = press;
+        dragging = true;
+        moved = true;
+        grabAnim.restart();
+    }
 
-        anchors.fill: parent
-        enabled: tile.spread.shown
-        hoverEnabled: true
-        cursorShape: tile.dragging ? Qt.ClosedHandCursor : Qt.PointingHandCursor
+    function moveDrag(px: real, py: real): void {
+        ptr = Qt.point(px, py);
+        PageSwitcher.dragFrom(tile, px, py, spread.screen, toplevel, true);
+    }
 
-        onPressed: event => {
-            tile.press = Qt.point(event.x, event.y);
-            tile.moved = false;
+    function finishDrag(): void {
+        if (!dragging)
+            return;
+        dragging = false;
+        if (PageSwitcher.endDrag()) {
+            gone = true;
+            unGone.restart();
         }
-        onPositionChanged: event => {
-            if (!pressed)
-                return;
-            if (!tile.dragging) {
-                if (Math.hypot(event.x - tile.press.x, event.y - tile.press.y) < 8)
-                    return;
-                tile.dragging = true;
-                tile.moved = true;
-                grabAnim.restart();
-            }
-            tile.ptr = Qt.point(event.x, event.y);
-            PageSwitcher.dragFrom(this, event.x, event.y, tile.spread.screen, tile.toplevel, true);
-        }
-        onReleased: {
-            if (!tile.dragging)
-                return;
-            tile.dragging = false;
-            if (PageSwitcher.endDrag()) {
-                tile.gone = true;
-                unGone.restart();
-            }
-        }
-        onCanceled: {
-            if (tile.dragging) {
-                tile.dragging = false;
-                PageSwitcher.cancelDrag();
-            }
-        }
-        onClicked: {
-            if (tile.moved)
-                return;
-            PageSwitcher.focusWindow(tile.toplevel.address);
-            tile.spread.screenState.pages = false;
-        }
+    }
+
+    function abortDrag(): void {
+        if (!dragging)
+            return;
+        dragging = false;
+        PageSwitcher.cancelDrag();
     }
 
     // the part that moves while dragging
@@ -156,7 +145,7 @@ Item {
         // shrink to about card size so it reads as "drop it on a card", smaller still over one
         readonly property real cardW: tile.strip?.cardW ?? 200
         readonly property real dragScale: tile.overCard ? Math.min(0.35, cardW * 0.9 / Math.max(1, width)) : tile.dragging ? Math.min(0.6, cardW * 1.8 / Math.max(1, width)) : tile.gone ? 0.3 : 1
-        readonly property real zoom: 1 + (tile.hovered && !tile.dragging ? 0.03 : 0) * tile.p
+        readonly property real zoom: 1 + (tile.lit && !tile.dragging ? 0.03 : 0) * tile.p
 
         scale: dragScale * zoom
         opacity: tile.gone || tile.away ? 0 : tile.dragging ? 0.92 : 1
@@ -210,8 +199,8 @@ Item {
             radius: frame.radius + 2
             color: "transparent"
             opacity: tile.p
-            border.width: tile.hovered || tile.dragging ? 3 : 1
-            border.color: tile.hovered || tile.dragging ? Colours.palette.m3primary : Qt.alpha(Colours.palette.m3outline, 0.4)
+            border.width: tile.lit || tile.dragging ? 3 : 1
+            border.color: tile.lit || tile.dragging ? Colours.palette.m3primary : Qt.alpha(Colours.palette.m3outline, 0.4)
 
             Behavior on border.color {
                 CAnim {}
@@ -225,7 +214,7 @@ Item {
         anchors.top: parent.bottom
         anchors.topMargin: Tokens.spacing.small
         visible: tile.p > 0.9 && !tile.dragging && !tile.gone
-        opacity: tile.hovered ? 1 : 0
+        opacity: tile.lit ? 1 : 0
         width: Math.min(title.implicitWidth + Tokens.padding.large * 2, Math.max(160, tile.width))
         height: title.implicitHeight + Tokens.padding.small * 2
         radius: height / 2

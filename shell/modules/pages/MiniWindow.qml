@@ -6,7 +6,8 @@ import Quickshell.Hyprland
 import qs.services
 
 // One window inside a PageCard, at its real position scaled by s. Live capture, app icon until (or if never)
-// a frame arrives. Draggable to another card in sticky mode (Super+Tab).
+// a frame arrives. Not draggable: in Super+Tab the cards themselves drag (to reorder pages), and windows move
+// between pages from the spread below (Spread.qml).
 Item {
     id: root
 
@@ -37,27 +38,5 @@ Item {
         toplevel: root.toplevel
         live: root.strip.visible
         iconScale: 0.5
-    }
-
-    // the window closed mid-drag: the handler never deactivates, so clear the drag without moving
-    Component.onDestruction: {
-        if (PageSwitcher.dragWindow === toplevel)
-            PageSwitcher.cancelDrag();
-    }
-
-    DragHandler {
-        target: null
-        enabled: root.strip.screenState.pagesSticky
-        dragThreshold: 6
-
-        onCentroidChanged: {
-            if (!active)
-                return;
-            PageSwitcher.dragFrom(root, centroid.position.x, centroid.position.y, root.strip.screen, root.toplevel, false);
-        }
-        onActiveChanged: {
-            if (!active)
-                PageSwitcher.endDrag();
-        }
     }
 }

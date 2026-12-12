@@ -9,8 +9,8 @@ import vm from "node:vm";
 const here = dirname(fileURLToPath(import.meta.url));
 const src = readFileSync(join(here, "../shell/utils/scripts/pages.js"), "utf8").replace(/^\.pragma.*$/m, "");
 const ctx = vm.createContext({});
-vm.runInContext(`${src}\nthis.api = { order, emptySlot, remember, step, openIndex, spread };`, ctx);
-const { order, emptySlot, remember, step, openIndex, spread } = ctx.api;
+vm.runInContext(`${src}\nthis.api = { order, emptySlot, remember, step, openIndex, spread, spaces, neighbour, moveItem, renumber, insertIndex, nearest };`, ctx);
+const { order, emptySlot, remember, step, openIndex, spread, spaces, neighbour, moveItem, renumber, insertIndex, nearest } = ctx.api;
 // arrays made inside the vm have another Array prototype: compare as JSON
 const same = (a, b) => assert.deepEqual(JSON.parse(JSON.stringify(a)), b);
 
@@ -103,4 +103,50 @@ test("spread: two wide windows on a wide area sit side by side", () => {
     const out = spread([{ w: 1600, h: 900 }, { w: 1600, h: 900 }], { x: 0, y: 0, w: 2000, h: 600 }, 20, 0);
     assert.equal(out[0].y, out[1].y);
     assert.ok(out[0].x < out[1].x);
+});
+
+test("spaces: by id, current included, specials dropped", () => {
+    same(spaces([4, 2, 9], 7), [2, 4, 7, 9]);
+    same(spaces([3, 3, -98], 3), [3]);
+});
+
+test("neighbour: the page to the left, else the right, else none", () => {
+    assert.equal(neighbour([2, 4, 7], 4), 2);
+    assert.equal(neighbour([2, 4, 7], 2), 4);
+    assert.equal(neighbour([2], 2), -1);
+    assert.equal(neighbour([2, 4], 9), -1);
+});
+
+test("moveItem moves one entry to a new index", () => {
+    same(moveItem([1, 2, 3, 4], 0, 2), [2, 3, 1, 4]);
+    same(moveItem([1, 2, 3, 4], 3, 0), [4, 1, 2, 3]);
+    same(moveItem([1, 2, 3], 1, 1), [1, 2, 3]);
+});
+
+test("renumber: the new order takes the same ids in ascending order", () => {
+    // pages 2,4,7 dragged into the order 7,2,4: 7 becomes 2, 2 becomes 4, 4 becomes 7
+    same(renumber([7, 2, 4]), [[7, 2], [2, 4], [4, 7]]);
+    same(renumber([2, 4, 7]), []);
+    same(renumber([5, 3]), [[5, 3], [3, 5]]);
+});
+
+test("insertIndex: where a dragged card lands among the others", () => {
+    const centers = [50, 150, 250, 350];
+    assert.equal(insertIndex(centers, 0, 10), 0);
+    assert.equal(insertIndex(centers, 0, 160), 1);
+    assert.equal(insertIndex(centers, 0, 400), 3);
+    assert.equal(insertIndex(centers, 3, 120), 1);
+    assert.equal(insertIndex(centers, 2, 260), 2);
+});
+
+test("nearest: arrow keys move to the closest window that way", () => {
+    // two on top, one wide below
+    const slots = [{ x: 0, y: 0, w: 100, h: 100 }, { x: 200, y: 0, w: 100, h: 100 }, { x: 50, y: 200, w: 200, h: 100 }];
+    assert.equal(nearest(slots, 0, "right"), 1);
+    assert.equal(nearest(slots, 1, "left"), 0);
+    assert.equal(nearest(slots, 0, "down"), 2);
+    assert.equal(nearest(slots, 2, "up") >= 0, true);
+    assert.equal(nearest(slots, 1, "right"), 1);  // nothing that way: stay
+    assert.equal(nearest(slots, -1, "right"), 0); // nothing selected yet: the first
+    assert.equal(nearest([], -1, "left"), -1);
 });

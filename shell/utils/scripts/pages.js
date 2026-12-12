@@ -88,3 +88,83 @@ function spread(sizes, area, gap, label, maxScale = 1) {
     }
     return out;
 }
+
+// ---- Super+Tab as macOS Mission Control ----
+
+// The sticky strip's pages: ordered by id like macOS spaces (stable, so dragging them into a new order means
+// something). ids = this monitor's workspaces with windows, plus the current one.
+function spaces(ids, current) {
+    const set = new Set(ids.filter(id => id > 0));
+    if (current > 0)
+        set.add(current);
+    return Array.from(set).sort((a, b) => a - b);
+}
+
+// Where a removed page's windows go: the page to its left, else the one to its right, -1 if it's the only one.
+function neighbour(order, id) {
+    const i = order.indexOf(id);
+    if (i < 0 || order.length < 2)
+        return -1;
+    return i > 0 ? order[i - 1] : order[i + 1];
+}
+
+// list with the entry at from moved to index to
+function moveItem(list, from, to) {
+    const out = list.slice();
+    const [x] = out.splice(from, 1);
+    out.splice(to, 0, x);
+    return out;
+}
+
+// Pages dragged into a new order keep the same set of ids, handed out in ascending order: returns the
+// [oldId, newId] renames needed (only the ones that change).
+function renumber(order) {
+    const ids = order.slice().sort((a, b) => a - b);
+    const out = [];
+    order.forEach((id, i) => {
+        if (id !== ids[i])
+            out.push([id, ids[i]]);
+    });
+    return out;
+}
+
+// The index a card dragged from index `from` lands on with the pointer at x: how many of the other cards'
+// centres lie left of it. centers = every card's centre x, in strip order.
+function insertIndex(centers, from, x) {
+    let n = 0;
+    centers.forEach((c, i) => {
+        if (i !== from && c < x)
+            n++;
+    });
+    return n;
+}
+
+// Arrow-key move in the spread: the closest slot whose centre lies that way (dir: left/right/up/down), favouring
+// ones in line with the current one. Nothing selected yet: the first slot. Nothing that way: stay.
+function nearest(slots, sel, dir) {
+    if (slots.length === 0)
+        return -1;
+    if (sel < 0 || sel >= slots.length)
+        return 0;
+    const c = s => ({ x: s.x + s.w / 2, y: s.y + s.h / 2 });
+    const from = c(slots[sel]);
+    let best = sel;
+    let bestScore = Infinity;
+    slots.forEach((s, i) => {
+        if (i === sel)
+            return;
+        const p = c(s);
+        const dx = p.x - from.x;
+        const dy = p.y - from.y;
+        const along = dir === "left" ? -dx : dir === "right" ? dx : dir === "up" ? -dy : dy;
+        const across = dir === "left" || dir === "right" ? Math.abs(dy) : Math.abs(dx);
+        if (along <= 1)
+            return;
+        const score = along + across * 2;
+        if (score < bestScore) {
+            bestScore = score;
+            best = i;
+        }
+    });
+    return best;
+}
