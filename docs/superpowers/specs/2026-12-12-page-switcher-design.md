@@ -38,8 +38,8 @@ Captures that Hyprland ends (resize, NVIDIA) are rebuilt every 0.5 s until frame
     6-10, as persistent workspace rules; pairs 1+6 ... 5+10 switch together (Super+K links / unlinks; also the
     bar's link icon, first of the status icons and the utilities panel's quick toggle, through `services/WorkspaceLink.qml`,
     which hypr-user.lua refreshes over IPC after each toggle).
-    Screens without the bar show a small pill for a moment when their page changes while unlinked
-    (`modules/pageindicator`), with its options in tsukiyo's own `config/tsukiyo.json`
+    Screens without the bar grow a small drawer for a moment when their page changes while unlinked
+    (`modules/pageindicator`, a drawer out of the frame like the others), with its options in tsukiyo's own `config/tsukiyo.json`
     (`services/TsukiyoConfig.qml`, linked to `~/.config/caelestia/tsukiyo.json`). The shell
     reads each id's monitor from `hyprctl workspacerules -j` (again on `configreloaded`), labels both screens'
     pages 1-5, never shows "New page", and a card dragged to another spot moves windows

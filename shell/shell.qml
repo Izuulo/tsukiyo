@@ -10,7 +10,6 @@ import "modules/background"
 import "modules/areapicker"
 import "modules/lock"
 import "modules/themefade"
-import "modules/pageindicator"
 import QtQuick
 import Quickshell
 import qs.services
@@ -33,7 +32,6 @@ ShellRoot {
     Drawers {}
     AreaPicker {}
     ThemeFade {}
-    PageIndicator {}
     Lock {
         id: lock
     }
