@@ -48,6 +48,12 @@ Item {
         source: Icons.getAppIcon(root.o.class ?? "", "image-missing")
     }
 
+    // the window closed mid-drag: the handler never deactivates, so clear the drag without moving
+    Component.onDestruction: {
+        if (strip.dragWindow === toplevel)
+            strip.cancelDrag();
+    }
+
     DragHandler {
         target: null
         enabled: root.strip.screenState.pagesSticky

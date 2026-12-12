@@ -18,8 +18,15 @@ Item {
     visible: offsetScale < 1
     anchors.topMargin: (-implicitHeight - 5) * offsetScale
     implicitHeight: content.implicitHeight
-    implicitWidth: content.implicitWidth || 600
+    // last real width: the strip opens at it instead of morphing from a default (page-count changes still animate)
+    property real lastWidth: 600
+    implicitWidth: content.implicitWidth || lastWidth
     opacity: 1 - offsetScale
+
+    onImplicitWidthChanged: {
+        if (content.implicitWidth > 0)
+            lastWidth = content.implicitWidth;
+    }
 
     Behavior on offsetScale {
         Anim {}
@@ -34,7 +41,6 @@ Item {
 
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.bottom: parent.bottom
-        focus: true
 
         active: root.shouldBeActive || root.visible
 

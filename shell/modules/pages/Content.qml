@@ -18,8 +18,11 @@ Item {
 
     readonly property HyprlandMonitor monitor: Hypr.monitorFor(screen)
     readonly property var pages: PageSwitcher.pagesFor(monitor)
-    readonly property real cardH: 120
-    readonly property real cardW: cardH * screen.width / Math.max(1, screen.height)
+    readonly property real aspect: screen.width / Math.max(1, screen.height)
+    // the whole strip fits the screen width: cards shrink (keeping the aspect ratio) when there are many pages
+    readonly property real availableW: screen.width - Tokens.padding.large * 8 - row.spacing * Math.max(0, pages.length - 1)
+    readonly property real cardW: Math.min(120 * aspect, availableW / Math.max(1, pages.length))
+    readonly property real cardH: cardW / aspect
 
     property HyprlandToplevel dragWindow: null
     property int dropTarget: -1
@@ -42,6 +45,11 @@ Item {
         dropTarget = card ? card.pageId : -1;
     }
 
+    function cancelDrag(): void {
+        dragWindow = null;
+        dropTarget = -1;
+    }
+
     function drop(): void {
         const w = dragWindow;
         const target = dropTarget;
@@ -54,11 +62,22 @@ Item {
     implicitWidth: row.implicitWidth + Tokens.padding.large * 2
     implicitHeight: row.implicitHeight + Tokens.padding.large * 2
 
-    focus: true
     Keys.onEscapePressed: screenState.pages = false
+
+    // Esc only works in sticky mode: Alt+Tab (Alt held) must not take focus from another drawer's field
+    Connections {
+        function onPagesStickyChanged(): void {
+            if (root.screenState.pagesSticky)
+                root.forceActiveFocus();
+        }
+
+        target: root.screenState
+    }
 
     // lastIpcObject (window positions) only updates on refresh
     Component.onCompleted: {
+        if (screenState.pagesSticky)
+            forceActiveFocus();
         Hyprland.refreshWorkspaces();
         Hyprland.refreshToplevels();
     }
