@@ -3,11 +3,9 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import Quickshell
 import Quickshell.Hyprland
-import Quickshell.Widgets
 import Caelestia.Config
 import qs.components
 import qs.services
-import qs.utils
 
 // One window in the Super+Tab spread (after yomichi's overview WindowThumb). Laid out at its slot; while the
 // spread opens or closes a transform carries it from the real window's spot (pure GPU, no re-layout).
@@ -33,7 +31,8 @@ Item {
     property point ptr
     property real grab                  // 0 -> 1 after pickup: from "held where grabbed" to "centred under the pointer"
 
-    readonly property bool overCard: dragging && PageSwitcher.dropOnCard && PageSwitcher.dropScreen === spread.screen && PageSwitcher.dropTarget !== (toplevel.workspace?.id ?? -1)
+    // over any card, its own page's too (dropping there does nothing, but it shrinks the same so it feels consistent)
+    readonly property bool overCard: dragging && PageSwitcher.dropOnCard && PageSwitcher.dropScreen === spread.screen
     // the pointer is on another screen: the ghost over there takes over (Spread.qml)
     readonly property bool away: dragging && PageSwitcher.pointerScreen !== spread.screen
 
@@ -191,7 +190,7 @@ Item {
 
             anchors.fill: parent
             radius: Tokens.rounding.medium
-            color: view.hasContent ? "transparent" : Colours.tPalette.m3surfaceContainer
+            color: view.stale ? Colours.tPalette.m3surfaceContainer : "transparent"
 
             WindowCapture {
                 id: view
@@ -200,13 +199,7 @@ Item {
                 toplevel: tile.toplevel
                 live: tile.spread.visible
                 opacity: Math.min(1, tile.p * 2.5)
-            }
-
-            IconImage {
-                anchors.centerIn: parent
-                visible: !view.hasContent
-                implicitSize: Math.min(parent.width, parent.height) * 0.35
-                source: Icons.getAppIcon(tile.toplevel.lastIpcObject?.class ?? "", "image-missing")
+                iconScale: 0.35
             }
         }
 
