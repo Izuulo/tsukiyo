@@ -17,6 +17,9 @@ const same = (a, b) => assert.deepEqual(JSON.parse(JSON.stringify(a)), b);
 test("current page first, then most recent, then the rest by id", () => {
     same(order([3, 1, 5], [1, 3], 5), [5, 1, 3]);
     same(order([9, 4, 7], [7], 7), [7, 4, 9]);
+    // recency beats id order; pages in the history come before ones that aren't
+    same(order([1, 3, 5], [3, 1], 5), [5, 3, 1]);
+    same(order([1, 2, 3, 4], [3, 1], 2), [2, 3, 1, 4]);
 });
 
 test("the current page shows even when it has no windows", () => {
