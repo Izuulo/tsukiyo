@@ -15,12 +15,13 @@ Not in scope: yomichi's full-screen window spread, desktop reordering, add/remov
 ## Interaction
 
 **Alt+Tab (quick switch).** The drawer grows from the top edge of the focused monitor. Each Tab steps to the
-next page; Shift+Alt+Tab steps back. Releasing Alt focuses the selected page and closes the drawer. Opening
-selects the second entry (the previous page), so one tap = flip back.
+next page; Shift+Alt+Tab steps back. Releasing Alt (left or right) focuses the selected page and closes the
+drawer. Opening selects the second entry (the previous page), so one tap = flip back. If the sticky strip is
+already open, Alt+Tab turns it into an Alt+Tab strip (releasing Alt then commits) and steps.
 
 **Super+Tab (sticky).** Opens the same drawer and keeps it open. Click a card to go there (and close). Drag a
 mini window from one card onto another card to move it there without following it. Esc, Super+Tab again or a
-click outside the drawer closes it.
+click outside the drawer closes it. A sticky strip never times out.
 
 **Pages shown.** Workspaces on this monitor that have windows, plus the current one, ordered by most recent
 focus. Special workspaces (negative ids) are excluded. After them, one **empty card**: the lowest positive
@@ -28,7 +29,9 @@ workspace id not in use anywhere, drawn as a dimmed wallpaper with a `+`. Droppi
 window there (a new empty card then appears after it); clicking it, or committing on it, opens that workspace.
 
 **Cards.** Mini wallpaper (Caelestia's current wallpaper), the page's windows at their real positions scaled
-down, workspace number, Material outline on the selected card and on a card under a drag.
+down, workspace number, Material outline on the selected card and on a card under a drag. Cards shrink
+(keeping the screen's aspect ratio) so the whole strip fits the screen width. The card list is frozen while
+the strip closes, so the cards don't reshuffle as it fades.
 
 ## Architecture
 
@@ -37,13 +40,14 @@ New module `shell/modules/pages/`:
 | File | Purpose |
 |------|---------|
 | `Wrapper.qml` | Same pattern as `dashboard/Wrapper.qml`: `offsetScale` 1→0 slide from the top + opacity, shown while `screenState.pages`. |
-| `Strip.qml` | Row of `PageCard`s; owns the selection index and the drag state (`dragData`, `dragX/Y`, drop handling, adapted from yomichi `shell.qml` `dragMove`/`dropped`). |
+| `Content.qml` | The strip: row of `PageCard`s plus the drag state (`dragWindow`, `dropTarget`, `dragX/Y`, drop handling, adapted from yomichi `shell.qml` `dragMove`/`dropped`), Esc, card sizing. The selection index (`pagesIndex`) lives in `ScreenState`. |
 | `PageCard.qml` | One page, adapted from yomichi `DesktopCard.qml` (minus reorder/remove). |
 | `MiniWindow.qml` | One window inside a card: `ScreencopyView` like `windowinfo/Preview.qml`, app-icon fallback; draggable only in sticky mode. |
-| `pages.js` | Pure functions: `pageOrder(workspaces, clients, history, monitor)` and `emptySlot(workspaces)`. Tested by `tests/pages.test.mjs`. |
+| `shell/utils/scripts/pages.js` | Pure functions: `order`, `emptySlot`, `remember`, `step`, `openIndex`. Tested by `tests/pages.test.mjs`. |
 
-Most-recent order: a small history list kept in the strip, updated on Hyprland's `workspacev2` events
-(current id moved to the front).
+Most-recent order: the focus history lives in the `PageSwitcher` singleton (`shell/services/PageSwitcher.qml`),
+updated on Hyprland's `workspacev2` events (current id moved to the front); it also provides `pagesFor`,
+`goTo` and `moveWindow`.
 
 Changes to existing files:
 
@@ -53,20 +57,24 @@ Changes to existing files:
 - `modules/drawers/Interactions.qml`: click outside closes sticky pages; while `pages` is open the dashboard is
   closed and its hover-open is suppressed.
 - `modules/Shortcuts.qml`: `CustomShortcut`s
-  - `pagesNext` / `pagesPrev`: open on the active screen (non-sticky) if closed, else step the selection.
-  - `pagesCommit`: if open and not sticky, focus the selected page (`Hypr.focusWorkspace`) and close.
+  - `pagesNext` / `pagesPrev` (`stepPages`): open on the active screen (non-sticky) if closed; if open, make it
+    non-sticky and step the selection.
+  - `pagesCommit` (`commitPages`): runs on the shortcut's release (and press) event over all screens; any
+    screen with an open non-sticky strip goes to its selected page and closes.
   - `pagesToggle`: open sticky / close.
 - Moving a window: `Hypr.dispatch` with the move-to-workspace-silent dispatcher on `address:0x…` (Lua syntax when
   `Hypr.usingLua`, like `focusWorkspace`).
 - `hypr/shared/binds-shared.lua`: `ALT + TAB` / `SHIFT + ALT + TAB` → `caelestia:pagesNext` / `caelestia:pagesPrev`
-  (replacing `cycle_next`), a release bind on `ALT_L` → `caelestia:pagesCommit`, `SUPER + TAB` →
-  `caelestia:pagesToggle`.
+  (replacing `cycle_next`), release binds on `ALT_L` and `ALT_R` → `caelestia:pagesCommit` with
+  `transparent = true` (Hyprland shadows a held modifier's release bind once another bound key is pressed),
+  `SUPER + TAB` → `caelestia:pagesToggle`.
 
 ## Failure handling
 
 - Capture fails (NVIDIA): the mini window shows the app icon.
 - Drop on the window's own card, or outside any card: the window springs back, nothing dispatched.
-- Alt release never arrives: non-sticky mode closes itself after 5 s without a step; Esc also closes.
+- Alt release never arrives: the Alt+Tab strip closes itself after 5 s without a step. Esc closes the sticky
+  strip only (the Alt+Tab strip doesn't take keyboard focus).
 - No other pages: the strip shows the current page and the empty card.
 - Fullscreen window on the focused monitor: no strip (the drawers are hidden in fullscreen); Alt+Tab flips straight
   to the previous page, Shift+Alt+Tab to the least recent one.

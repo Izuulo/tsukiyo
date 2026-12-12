@@ -34,6 +34,8 @@ Scope {
             s.pages = true;
             return;
         }
+        // Alt+Tab over the sticky strip: it becomes an Alt+Tab strip, so releasing Alt commits
+        s.pagesSticky = false;
         s.pagesIndex = PageList.step(s.pagesIndex, pages.length, dir);
     }
 

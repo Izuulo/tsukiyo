@@ -17,7 +17,9 @@ Item {
     required property ScreenState screenState
 
     readonly property HyprlandMonitor monitor: Hypr.monitorFor(screen)
-    readonly property var pages: PageSwitcher.pagesFor(monitor)
+    readonly property var livePages: PageSwitcher.pagesFor(monitor)
+    // the list holds still while the strip closes (no reshuffle / highlight jump as it fades)
+    property var pages: []
     readonly property real aspect: screen.width / Math.max(1, screen.height)
     // the whole strip fits the screen width: cards shrink (keeping the aspect ratio) when there are many pages
     readonly property real availableW: screen.width - Tokens.padding.large * 8 - row.spacing * Math.max(0, pages.length - 1)
@@ -62,6 +64,11 @@ Item {
     implicitWidth: row.implicitWidth + Tokens.padding.large * 2
     implicitHeight: row.implicitHeight + Tokens.padding.large * 2
 
+    onLivePagesChanged: {
+        if (screenState.pages)
+            pages = livePages;
+    }
+
     Keys.onEscapePressed: screenState.pages = false
 
     // Esc only works in sticky mode: Alt+Tab (Alt held) must not take focus from another drawer's field
@@ -76,6 +83,7 @@ Item {
 
     // lastIpcObject (window positions) only updates on refresh
     Component.onCompleted: {
+        pages = livePages;
         if (screenState.pagesSticky)
             forceActiveFocus();
         Hyprland.refreshWorkspaces();

@@ -63,7 +63,14 @@ Item {
         target: root.screenState
 
         function onPagesIndexChanged(): void {
-            giveUp.restart();
+            if (root.screenState.pages && !root.screenState.pagesSticky)
+                giveUp.restart();
+        }
+
+        // a sticky strip never times out
+        function onPagesStickyChanged(): void {
+            if (root.screenState.pagesSticky)
+                giveUp.stop();
         }
     }
 }
