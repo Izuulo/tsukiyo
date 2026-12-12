@@ -148,6 +148,12 @@ Singleton {
                 notif.close();
         }
 
+        // Izuulo/caelestia: hides the popups on screen but keeps them in the list (scripts/screenshots.sh)
+        function hidePopups(): void {
+            for (const notif of root.list)
+                notif.popup = false;
+        }
+
         function isDndEnabled(): bool {
             return props.dnd;
         }
