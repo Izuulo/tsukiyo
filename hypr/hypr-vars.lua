@@ -22,6 +22,8 @@ return {
     -- use. Caelestia's features that lived on those keys move here instead of disappearing:
     kbLauncher           = "SUPER + SHIFT + Space",        -- was Super tap (now Spotlight)
     kbShowSidebar        = "SUPER + ALT + N",              -- was Super+N (now nvim)
+    kbWindowCycleNext    = "SUPER + GRAVE",                -- was Alt+Tab (now the page switcher)
+    kbWindowCyclePrev    = "SHIFT + SUPER + GRAVE",
     kbScreenshot         = "CTRL + Print",                 -- was Print (now hypr/shared/scripts/screenshot.sh)
     kbScreenshotFreeze   = "SUPER + CTRL + SHIFT + S",     -- was Super+Shift+S (now the shared region shot)
     kbClipboard          = "SUPER + CTRL + V",             -- was Super+V (now Spotlight's clipboard)

@@ -12,7 +12,10 @@ Item {
     required property ShellScreen screen
     required property ScreenState screenState
 
-    readonly property bool shouldBeActive: screenState.pages
+    // Alt+Tab shows the strip only once Alt has been held a moment, so a quick tap flips pages without a flash.
+    // Super+Tab (sticky) shows it straight away.
+    property bool revealed
+    readonly property bool shouldBeActive: screenState.pages && (screenState.pagesSticky || revealed)
     property real offsetScale: shouldBeActive ? 0 : 1
 
     visible: offsetScale < 1
@@ -59,8 +62,23 @@ Item {
         onTriggered: root.screenState.pages = false
     }
 
+    Timer {
+        id: revealDelay
+
+        interval: 150
+        onTriggered: root.revealed = root.screenState.pages
+    }
+
     Connections {
         target: root.screenState
+
+        function onPagesChanged(): void {
+            root.revealed = false;
+            if (root.screenState.pages)
+                revealDelay.restart();
+            else
+                revealDelay.stop();
+        }
 
         function onPagesIndexChanged(): void {
             if (root.screenState.pages && !root.screenState.pagesSticky)
