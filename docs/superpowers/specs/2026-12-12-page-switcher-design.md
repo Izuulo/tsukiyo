@@ -24,8 +24,24 @@ wallpaper (dimmed) covers the real windows and the current page's windows glide 
 at most 75% of their real size (`Spread.qml`, `SpreadWindow.qml`, layout `pages.js` `spread`). Click a spread window
 to focus it; drag it onto a card (or the empty card) to move it there: it shrinks toward card size, shrinks further and
 lights up the card it is over, fades out on a drop, springs back anywhere else. Click empty space to close. Click a card to go there (and
-close). A mini window can also be dragged from one card onto another card to move it there without following it.
+close). One MouseArea on the spread handles hover, click and drag for every window, so a drag survives its page
+sliding away (see spring-loading).
 Captures that Hyprland ends (resize, NVIDIA) are rebuilt every 0.5 s until frames return (`WindowCapture.qml`).
+
+**Like macOS Mission Control** (Super+Tab only):
+
+- *Switching pages while open.* Ctrl+←/→ goes to the page beside the current one (in id order,
+  `PageSwitcher.besideCurrent`); the spread slides the old page out and the new one in (two `SpreadLayer`s that
+  swap roles). In sticky mode the strip lists pages in id order (`pages.js` `spaces`), not by recent use.
+- *Spring-loading.* Holding a dragged window over another page's card for 650 ms shows that page in the spread
+  (`PageSwitcher.springPage`), so the window can be dropped among its windows. Hyprland only switches on release
+  (switching while the button is held ends the shell's pointer grab), after the window has moved.
+- *Keyboard.* Arrows select a window (nearest in that direction, `pages.js` `nearest`), Return focuses it,
+  Space enlarges it (peek, Esc or Space again to leave), Esc closes. Hover also moves the selection.
+- *Managing pages.* Hovering a card shows a × that removes the page: its windows move to the page beside it
+  (left, else right), which becomes current if the removed one was. Dragging a card sideways reorders pages
+  by renaming workspace ids (Lua only, `change_id` through temporary ids ≥ 1000, `pages.js` `renumber`);
+  ids are handed out ascending, so the order is the order of the numbers. Mini windows are no longer draggable.
 
 **Between monitors.** Super+Tab opens the sticky strip and spread on every monitor (except one showing a
 fullscreen window); closing it on one closes it everywhere (`PageSwitcher.openSticky` / `closeSticky`). The drag
@@ -55,9 +71,10 @@ New module `shell/modules/pages/`:
 |------|---------|
 | `Wrapper.qml` | Same pattern as `dashboard/Wrapper.qml`: `offsetScale` 1→0 slide from the top + opacity, shown while `screenState.pages`. |
 | `Content.qml` | The strip: row of `PageCard`s plus the drag state (`dragWindow`, `dropTarget`, `dragX/Y`, drop handling, adapted from yomichi `shell.qml` `dragMove`/`dropped`), Esc, card sizing. The selection index (`pagesIndex`) lives in `ScreenState`. |
-| `PageCard.qml` | One page, adapted from yomichi `DesktopCard.qml` (minus reorder/remove). |
-| `MiniWindow.qml` | One window inside a card: `ScreencopyView` like `windowinfo/Preview.qml`, app-icon fallback; draggable only in sticky mode. |
-| `shell/utils/scripts/pages.js` | Pure functions: `order`, `emptySlot`, `remember`, `step`, `openIndex`. Tested by `tests/pages.test.mjs`. |
+| `PageCard.qml` | One page, adapted from yomichi `DesktopCard.qml`: × to remove, sideways drag to reorder (sticky only). |
+| `MiniWindow.qml` | One window inside a card: `WindowCapture`, app-icon fallback. |
+| `Spread.qml`, `SpreadLayer.qml`, `SpreadWindow.qml` | The Mission Control spread: pointer and keyboard handling, page slide, peek; one layer of windows; one window tile. |
+| `shell/utils/scripts/pages.js` | Pure functions: `order`, `emptySlot`, `remember`, `step`, `openIndex`, `spread`, `spaces`, `neighbour`, `moveItem`, `renumber`, `insertIndex`, `nearest`. Tested by `tests/pages.test.mjs`. |
 
 Most-recent order: the focus history lives in the `PageSwitcher` singleton (`shell/services/PageSwitcher.qml`),
 updated on Hyprland's `workspacev2` events (current id moved to the front); it also provides `pagesFor`,
@@ -96,7 +113,8 @@ Changes to existing files:
 ## Testing
 
 - `tests/pages.test.mjs` (run by `tests/run.sh`): page order, special workspaces excluded, current page always
-  present, empty-slot id with gaps and with none.
+  present, empty-slot id with gaps and with none, spread layout, id order, neighbour, reorder renumbering, card
+  insert index, arrow navigation.
 - `checks/check-shell.sh` still passes.
 - Live: Alt+Tab tap flips back; hold and step; Super+Tab, drag a window to another card and to the empty card,
   confirm with `hyprctl clients`; Esc and click-outside close; dashboard hover doesn't fight the strip.
