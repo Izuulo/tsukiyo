@@ -57,6 +57,7 @@ link .config/caelestia/kitty.conf       "$R/kitty/caelestia.conf"
 link .config/caelestia/user-config.fish "$R/fish/user-config.fish"
 link .config/caelestia/shell.json       "$R/config/shell.json"
 link .config/caelestia/cli.json         "$R/config/cli.json"
+link .config/caelestia/tsukiyo.json     "$R/config/tsukiyo.json"   # tsukiyo's own shell options (services/TsukiyoConfig.qml)
 # the shells: Caelestia (forked), Spotlight, the lock screen + login greeter
 link .config/quickshell/caelestia   "$R/shell"
 link .config/quickshell/spotlight   "$R/spotlight"

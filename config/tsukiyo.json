@@ -1,0 +1,9 @@
+{
+    "pageIndicator": {
+        "enabled": true,
+        "show": "unlinked",
+        "screens": "withoutBar",
+        "position": "top",
+        "duration": 1200
+    }
+}
