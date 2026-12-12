@@ -12,7 +12,8 @@ import qs.utils
 // One window in the Super+Tab spread (after yomichi's overview WindowThumb). Laid out at its slot; while the
 // spread opens or closes a transform carries it from the real window's spot (pure GPU, no re-layout).
 // Click = focus it. Picked up it shrinks toward card size and centres under the pointer; over another page's
-// card it shrinks further and shows a +; on release it moves there (fades out) or springs back to its slot.
+// card it shrinks further (the card lights up); on release it moves there (fades out) or springs back to its slot.
+// Dragged onto the other screen it hides here and Spread's ghost shows over there.
 Item {
     id: tile
 
@@ -32,7 +33,9 @@ Item {
     property point ptr
     property real grab                  // 0 -> 1 after pickup: from "held where grabbed" to "centred under the pointer"
 
-    readonly property bool overCard: dragging && strip !== null && strip.dropTarget > 0 && strip.dropTarget !== (toplevel.workspace?.id ?? -1)
+    readonly property bool overCard: dragging && PageSwitcher.dropOnCard && PageSwitcher.dropScreen === spread.screen && PageSwitcher.dropTarget !== (toplevel.workspace?.id ?? -1)
+    // the pointer is on another screen: the ghost over there takes over (Spread.qml)
+    readonly property bool away: dragging && PageSwitcher.pointerScreen !== spread.screen
 
     x: to.x
     y: to.y
@@ -90,8 +93,8 @@ Item {
 
     // the window closed mid-drag
     Component.onDestruction: {
-        if (dragging && strip)
-            strip.cancelDrag();
+        if (PageSwitcher.dragWindow === toplevel)
+            PageSwitcher.cancelDrag();
     }
 
     MouseArea {
@@ -117,16 +120,13 @@ Item {
                 grabAnim.restart();
             }
             tile.ptr = Qt.point(event.x, event.y);
-            if (tile.strip) {
-                const q = mapToItem(tile.strip, event.x, event.y);
-                tile.strip.dragOver(tile.toplevel, q.x, q.y, true);
-            }
+            PageSwitcher.dragFrom(this, event.x, event.y, tile.spread.screen, tile.toplevel, true);
         }
         onReleased: {
             if (!tile.dragging)
                 return;
             tile.dragging = false;
-            if (tile.strip?.drop()) {
+            if (PageSwitcher.endDrag()) {
                 tile.gone = true;
                 unGone.restart();
             }
@@ -134,7 +134,7 @@ Item {
         onCanceled: {
             if (tile.dragging) {
                 tile.dragging = false;
-                tile.strip?.cancelDrag();
+                PageSwitcher.cancelDrag();
             }
         }
         onClicked: {
@@ -160,7 +160,7 @@ Item {
         readonly property real zoom: 1 + (tile.hovered && !tile.dragging ? 0.03 : 0) * tile.p
 
         scale: dragScale * zoom
-        opacity: tile.gone ? 0 : tile.dragging ? 0.92 : 1
+        opacity: tile.gone || tile.away ? 0 : tile.dragging ? 0.92 : 1
 
         // springs back to its slot when dropped on nothing
         Behavior on x {
@@ -222,34 +222,6 @@ Item {
 
             Behavior on border.color {
                 CAnim {}
-            }
-        }
-
-        // + badge while over another page's card (counter-scaled, so it stays one size). Bottom corner: the cards
-        // sit at the screen's top edge, which would cut off a badge on the top corner.
-        StyledRect {
-            property real shown: tile.overCard ? 1 : 0
-
-            visible: shown > 0.01
-            x: body.width - width / 2
-            y: body.height - height / 2
-            width: 34
-            height: 34
-            radius: width / 2
-            scale: shown / Math.max(0.01, body.scale)
-            color: Colours.palette.m3tertiary
-
-            Behavior on shown {
-                Anim {
-                    type: Anim.FastSpatial
-                }
-            }
-
-            MaterialIcon {
-                anchors.centerIn: parent
-                text: "add"
-                color: Colours.palette.m3onTertiary
-                font.bold: true
             }
         }
     }

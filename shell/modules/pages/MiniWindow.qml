@@ -23,7 +23,7 @@ Item {
     y: ((o.at?.[1] ?? 0) - (mon?.y ?? 0)) * s
     width: (o.size?.[0] ?? 0) * s
     height: (o.size?.[1] ?? 0) * s
-    opacity: strip.dragWindow === toplevel ? 0.3 : 1
+    opacity: PageSwitcher.dragWindow === toplevel ? 0.3 : 1
 
     Rectangle {
         anchors.fill: parent
@@ -49,8 +49,8 @@ Item {
 
     // the window closed mid-drag: the handler never deactivates, so clear the drag without moving
     Component.onDestruction: {
-        if (strip.dragWindow === toplevel)
-            strip.cancelDrag();
+        if (PageSwitcher.dragWindow === toplevel)
+            PageSwitcher.cancelDrag();
     }
 
     DragHandler {
@@ -61,12 +61,11 @@ Item {
         onCentroidChanged: {
             if (!active)
                 return;
-            const p = root.mapToItem(root.strip, centroid.position.x, centroid.position.y);
-            root.strip.dragOver(root.toplevel, p.x, p.y, false);
+            PageSwitcher.dragFrom(root, centroid.position.x, centroid.position.y, root.strip.screen, root.toplevel, false);
         }
         onActiveChanged: {
             if (!active)
-                root.strip.drop();
+                PageSwitcher.endDrag();
         }
     }
 }

@@ -118,21 +118,23 @@ StyledWindow {
             const conf = root.contentItem.Config;
             if ((s.launcher && conf.launcher.enabled) || (s.session && conf.session.enabled) || (s.sidebar && conf.sidebar.enabled))
                 return true;
+            // Super+Tab is open on every screen: one grab (the screen it was opened on) covering all of them
             if (s.pages && s.pagesSticky)
-                return true;
+                return PageSwitcher.stickyOwner === root.screen;
             if (!conf.dashboard.showOnHover && s.dashboard && conf.dashboard.enabled)
                 return true;
             if (panels.popouts.currentName.startsWith("traymenu") && (panels.popouts.current as StackView)?.depth > 1)
                 return true;
             return false;
         }
-        windows: [root]
+        windows: root.screenState.pages && root.screenState.pagesSticky ? Quickshell.screens.map(s => ShellState.componentsFor(s)?.rootWindow).filter(w => !!w) : [root]
         onCleared: {
             root.screenState.launcher = false;
             root.screenState.session = false;
             root.screenState.sidebar = false;
             root.screenState.dashboard = false;
             root.screenState.pages = false;
+            PageSwitcher.closeSticky();
             panels.popouts.hasCurrent = false;
             bar.closeTray();
         }

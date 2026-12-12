@@ -12,7 +12,8 @@ import "../../utils/scripts/pages.js" as PageList
 // page's windows glide from where they really are into a spread below the strip. Click one = focus it. Drag one
 // onto a page card (or the "New page" card) = move it there; dropped anywhere else it springs back. Click the
 // empty space around them = close. Fills drawers/Panels; drawn over the strip so a dragged window shows above
-// the cards.
+// the cards. Super+Tab opens it on every screen: a window dragged onto the other screen goes to that screen's
+// card under the pointer, or to its current page when dropped on its spread.
 Item {
     id: root
 
@@ -67,6 +68,8 @@ Item {
         if (shown) {
             Hyprland.refreshToplevels();
             wins = liveWins;
+        } else {
+            PageSwitcher.closeSticky();     // closed here (Esc, a click): close it on the other screens too
         }
     }
 
@@ -109,6 +112,53 @@ Item {
             spread: root
             from: root.froms[index] ?? root.geom(modelData)
             to: root.slots[index] ?? from
+        }
+    }
+
+    // a window dragged over this screen from anywhere but this screen's spread (whose windows draw themselves):
+    // a card's mini window, or a window from the other screen
+    Item {
+        id: ghost
+
+        readonly property HyprlandToplevel win: PageSwitcher.dragWindow
+        readonly property bool on: win !== null && PageSwitcher.pointerScreen === root.screen && !(PageSwitcher.dragFromSpread && PageSwitcher.dragScreen === root.screen)
+        readonly property bool here: PageSwitcher.dropScreen === root.screen && PageSwitcher.dropTarget > 0 && PageSwitcher.dropTarget !== (win?.workspace?.id ?? -1)
+        readonly property real cardW: root.pages.strip?.cardW ?? 200
+        readonly property real aspect: (win?.lastIpcObject?.size?.[0] ?? 16) / Math.max(1, win?.lastIpcObject?.size?.[1] ?? 9)
+
+        visible: on
+        z: 100
+        width: here && PageSwitcher.dropOnCard ? cardW * 0.9 : cardW * 1.6
+        height: width / aspect
+        x: PageSwitcher.dragX - root.screen.x - root.originX - width / 2
+        y: PageSwitcher.dragY - root.screen.y - root.originY - height / 2
+
+        Behavior on width {
+            Anim {
+                type: Anim.FastSpatial
+            }
+        }
+
+        StyledClippingRect {
+            anchors.fill: parent
+            radius: Tokens.rounding.medium
+            color: Colours.tPalette.m3surfaceContainerHigh
+            opacity: 0.92
+
+            WindowCapture {
+                anchors.fill: parent
+                toplevel: ghost.win
+                live: ghost.on
+            }
+        }
+
+        Rectangle {
+            anchors.fill: parent
+            anchors.margins: -2
+            radius: Tokens.rounding.medium + 2
+            color: "transparent"
+            border.width: 3
+            border.color: ghost.here ? Colours.palette.m3tertiary : Colours.palette.m3primary
         }
     }
 }

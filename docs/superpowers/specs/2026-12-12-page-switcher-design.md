@@ -10,7 +10,7 @@ Caelestia's dashboard drawer and borrows its card look from yomichi's Mission Co
 - Windows can be dragged between pages, including onto an empty page.
 - It is a real Caelestia drawer: same border shape, slide/grow animation and Material colours as the dashboard.
 
-Not in scope: desktop reordering, add/remove buttons, linked monitor pairs.
+Not in scope: desktop reordering, add/remove buttons, linked monitor pairs, swapping windows within the spread.
 
 ## Interaction
 
@@ -22,10 +22,19 @@ already open, Alt+Tab turns it into an Alt+Tab strip (releasing Alt then commits
 **Super+Tab (sticky).** Opens the same drawer and keeps it open, plus a Mission Control spread below it: the
 wallpaper (dimmed) covers the real windows and the current page's windows glide from where they are into a grid,
 at most 75% of their real size (`Spread.qml`, `SpreadWindow.qml`, layout `pages.js` `spread`). Click a spread window
-to focus it; drag it onto a card (or the empty card) to move it there: it shrinks toward card size, shows a + over
-a card, fades out on a drop, springs back anywhere else. Click empty space to close. Click a card to go there (and
+to focus it; drag it onto a card (or the empty card) to move it there: it shrinks toward card size, shrinks further and
+lights up the card it is over, fades out on a drop, springs back anywhere else. Click empty space to close. Click a card to go there (and
 close). A mini window can also be dragged from one card onto another card to move it there without following it.
-Captures that Hyprland ends (resize, NVIDIA) are rebuilt every 0.5 s until frames return (`WindowCapture.qml`). Esc, Super+Tab again or a
+Captures that Hyprland ends (resize, NVIDIA) are rebuilt every 0.5 s until frames return (`WindowCapture.qml`).
+
+**Between monitors.** Super+Tab opens the sticky strip and spread on every monitor (except one showing a
+fullscreen window); closing it on one closes it everywhere (`PageSwitcher.openSticky` / `closeSticky`). The drag
+lives in `PageSwitcher` in global coordinates (Wayland keeps sending the pointer to the surface the drag started on,
+even over the other monitor): the screen under the pointer finds the card there (`Content.cardAt`) and draws the
+ghost (`Spread.qml`), while the origin tile hides. Drop on another screen's card = that page; on another screen's
+spread = its current page. A page that doesn't exist yet (the "New page" card) is moved to the screen whose card
+took the drop. One focus grab (on the screen it was opened from) covers every drawer window, so clicking the other
+screen isn't "outside". Esc, Super+Tab again or a
 click outside the drawer closes it. A sticky strip never times out.
 
 **Pages shown.** Workspaces on this monitor that have windows, plus the current one, ordered by most recent

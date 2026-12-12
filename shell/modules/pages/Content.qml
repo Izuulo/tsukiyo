@@ -3,14 +3,13 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import Quickshell
 import Quickshell.Hyprland
-import Quickshell.Wayland
 import Caelestia.Config
 import qs.components
 import qs.services
 
-// The strip: one PageCard per page, the empty card last. Sticky mode (Super+Tab): a mini window dragged
-// onto another card moves there (PageSwitcher.moveWindow); a ghost follows the pointer. Windows dragged out of the
-// spread below the strip (Spread.qml) drop here the same way.
+// The strip: one PageCard per page, the empty card last. Sticky mode (Super+Tab): a window dragged (a card's
+// mini window or one from the spread, on any screen) drops onto a card here; the drag lives in PageSwitcher and
+// its ghost in Spread.qml.
 Item {
     id: root
 
@@ -27,45 +26,17 @@ Item {
     readonly property real cardW: Math.min(120 * aspect, availableW / Math.max(1, pages.length))
     readonly property real cardH: cardW / aspect
 
-    property HyprlandToplevel dragWindow: null
-    property bool dragFromSpread    // a spread window draws itself under the pointer: no ghost here
-    property int dropTarget: -1
-    property real dragX
-    property real dragY
-
     function choose(wsId: int): void {
         screenState.pages = false;
         if (wsId !== monitor?.activeWorkspace?.id)
             PageSwitcher.goTo(wsId);
     }
 
-    // x, y in this item's coordinates
-    function dragOver(toplevel: HyprlandToplevel, x: real, y: real, fromSpread: bool): void {
-        dragWindow = toplevel;
-        dragFromSpread = fromSpread;
-        dragX = x;
-        dragY = y;
-        const p = mapToItem(row, x, y);
+    // the page whose card is at x, y in the drawer window's coordinates, -1 if none (PageSwitcher.dragFrom)
+    function cardAt(x: real, y: real): int {
+        const p = row.mapFromItem(null, x, y);
         const card = row.childAt(p.x, p.y) as PageCard;
-        dropTarget = card ? card.pageId : -1;
-    }
-
-    function cancelDrag(): void {
-        dragWindow = null;
-        dropTarget = -1;
-    }
-
-    // true if the window was sent to another page
-    function drop(): bool {
-        const w = dragWindow;
-        const target = dropTarget;
-        dragWindow = null;
-        dropTarget = -1;
-        if (w && target > 0 && target !== w.workspace?.id) {
-            PageSwitcher.moveWindow(w.address, target);
-            return true;
-        }
-        return false;
+        return card ? card.pageId : -1;
     }
 
     implicitWidth: row.implicitWidth + Tokens.padding.large * 2
@@ -117,25 +88,6 @@ Item {
                 empty: index === root.pages.length - 1
                 selected: index === root.screenState.pagesIndex
             }
-        }
-    }
-
-    // the dragged window, following the pointer
-    StyledClippingRect {
-        visible: root.dragWindow !== null && !root.dragFromSpread
-        x: root.dragX - width / 2
-        y: root.dragY - height / 2
-        z: 100
-        width: root.cardW * 0.45
-        height: root.cardH * 0.45
-        radius: Tokens.rounding.medium
-        color: Colours.tPalette.m3surfaceContainerHigh
-        opacity: 0.9
-
-        ScreencopyView {
-            anchors.fill: parent
-            captureSource: root.dragWindow?.wayland ?? null // qmllint disable unresolved-type
-            live: true
         }
     }
 }
