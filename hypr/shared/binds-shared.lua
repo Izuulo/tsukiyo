@@ -117,10 +117,10 @@ return function(o)
     bind("SUPER + Page_Up",    hl.dsp.focus({ workspace = "m-1" }))   -- previous workspace
     bind("ALT + TAB", hl.dsp.global("caelestia:pagesNext"), rep)   -- page switcher: hold Alt, Tab steps, release goes there
     bind("SHIFT + ALT + TAB", hl.dsp.global("caelestia:pagesPrev"), rep)   -- page switcher: step back
-    bind("ALT + ALT_L", hl.dsp.global("caelestia:pagesCommit"), { release = true })   -- page switcher: releasing Alt picks the page
-    bind("SHIFT + ALT + ALT_L", hl.dsp.global("caelestia:pagesCommit"), { release = true })   -- page switcher: same, Shift still held
-    bind("ALT + ALT_R", hl.dsp.global("caelestia:pagesCommit"), { release = true })   -- page switcher: releasing right Alt picks the page
-    bind("SHIFT + ALT + ALT_R", hl.dsp.global("caelestia:pagesCommit"), { release = true })   -- page switcher: same, Shift still held
+    bind("ALT + ALT_L", hl.dsp.global("caelestia:pagesCommit"), { release = true, transparent = true })   -- page switcher: releasing Alt picks the page
+    bind("SHIFT + ALT + ALT_L", hl.dsp.global("caelestia:pagesCommit"), { release = true, transparent = true })   -- page switcher: same, Shift still held
+    bind("ALT + ALT_R", hl.dsp.global("caelestia:pagesCommit"), { release = true, transparent = true })   -- page switcher: releasing right Alt picks the page
+    bind("SHIFT + ALT + ALT_R", hl.dsp.global("caelestia:pagesCommit"), { release = true, transparent = true })   -- page switcher: same, Shift still held
     bind("SUPER + TAB", hl.dsp.global("caelestia:pagesToggle"))   -- page switcher: stay open, drag windows between pages
     bind("CTRL + SUPER + Right", function() step(1) end)   -- next workspace (bounces at the end)
     bind("CTRL + SUPER + Left",  function() step(-1) end)   -- previous workspace (bounces at the end)
