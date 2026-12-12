@@ -208,7 +208,8 @@ CustomMouseArea {
         }
 
         // Show dashboard on hover
-        const showDashboard = Config.dashboard.showOnHover && inTopPanel(panels.dashboard, x, y);
+        // tsukiyo: the page switcher sits in the dashboard's spot; no hover-open while it's up
+        const showDashboard = Config.dashboard.showOnHover && !screenState.pages && inTopPanel(panels.dashboard, x, y);
 
         // Always update visibility based on hover if not in shortcut mode
         if (!dashboardShortcutActive) {
@@ -270,6 +271,9 @@ CustomMouseArea {
         }
 
         function onDashboardChanged() {
+            if (root.screenState.dashboard)
+                root.screenState.pages = false;
+
             if (root.screenState.dashboard) {
                 // Dashboard became visible, immediately check if this should be shortcut mode
                 const inDashboardArea = root.inTopPanel(root.panels.dashboard, root.mouseX, root.mouseY);
@@ -278,6 +282,13 @@ CustomMouseArea {
                 }
             } else {
                 // Dashboard hidden, clear shortcut flag
+                root.dashboardShortcutActive = false;
+            }
+        }
+
+        function onPagesChanged() {
+            if (root.screenState.pages) {
+                root.screenState.dashboard = false;
                 root.dashboardShortcutActive = false;
             }
         }
