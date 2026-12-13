@@ -66,13 +66,23 @@ PathView {
                     root.currentIndex = Math.max(0, Math.min(root.currentIndex, values.length - 1));
                 return;
             }
-            // the Recent tab starts on its newest, everything else on the applied wallpaper
-            root.currentIndex = search || WallMeta.tab === "recent" ? 0 : values.findIndex(w => w.path === Wallpapers.actualCurrent);
+            // a search starts on its best match, everything else (the Recent tab too) on the applied wallpaper
+            root.currentIndex = search ? 0 : root.indexOfApplied(values);
         }
     }
 
+    // Izuulo/caelestia: where the applied wallpaper sits in VALUES (0 when it isn't there). A video / scene is matched by
+    // what skwd plays (Wallpapers.videoWhat): Caelestia's own path for it is the still frame wallfx cached, not the entry.
+    function indexOfApplied(values: var): int {
+        const what = Wallpapers.video ? Wallpapers.videoWhat : null;
+        const i = values.findIndex(w => what?.type === "we" ? w.type === "we" && w.weId === what.we_id
+            : what?.type === "video" ? w.type === "video" && w.file === what.path
+            : w.path === Wallpapers.actualCurrent);
+        return Math.max(0, i);
+    }
+
     Component.onCompleted: {
-        currentIndex = WallMeta.tab === "recent" ? 0 : scriptModel.values.findIndex(w => w.path === Wallpapers.actualCurrent);
+        currentIndex = indexOfApplied(scriptModel.values);
         WallMeta.refresh(); // Izuulo/caelestia: pick up what skwd-daemon has learnt since (new videos, tags, favourites)
     }
     Component.onDestruction: Wallpapers.stopPreview()
