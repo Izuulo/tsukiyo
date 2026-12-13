@@ -783,13 +783,14 @@ QtObject {
   }
 
 
-  function applyWE(id, outputs, audioMap, volumeMap) {
+  // still: the scene's thumbnail, handed to the Caelestia shell for its colours (DaemonClient._tellCaelestiaThen)
+  function applyWE(id, outputs, audioMap, volumeMap, still) {
     var screens = (outputs && outputs.length > 0)
       ? outputs
       : Quickshell.screens.map(function(s) { return s.name })
     DaemonClient.applyWE(id, screens, audioMap, volumeMap, function(result, error) {
       service._handleApplyResult(result, error)
-    })
+    }, still)
   }
 
   function applyVideo(path, outputs, audioMap, volumeMap) {

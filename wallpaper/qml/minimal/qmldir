@@ -39,3 +39,10 @@ CardFlip 1.0 CardFlip.qml
 CardBack 1.0 CardBack.qml
 CardOutline 1.0 CardOutline.qml
 SlantRect 1.0 SlantRect.qml
+ViewSwitcher 1.0 ViewSwitcher.qml
+ColourScrubber 1.0 ColourScrubber.qml
+DepthView 1.0 DepthView.qml
+HandView 1.0 HandView.qml
+CollectionView 1.0 CollectionView.qml
+WallLayoutView 1.0 WallLayoutView.qml
+AccordionView 1.0 AccordionView.qml

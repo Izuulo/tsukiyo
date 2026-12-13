@@ -1,8 +1,10 @@
 import QtQuick
 
-// Base for the picker's layouts (minimalUi.view: grid, coverflow, filmstrip, slices, hex).
+// Base for the picker's layouts (minimalUi.view; the list is MinimalLogic.js VIEW_REGISTRY).
 // MinimalScene loads one with a Loader and only talks to it through this interface:
 //
+//   in   options       this view's options (VIEW_REGISTRY entry options + params, merged with
+//                      what the user saved); read them with opt("key", fallback)
 //   in   host          the scene: colors, model, service, currentPath, currentWeId, cfg,
 //                      viewAvailWidth / viewAvailHeight (room the view may use)
 //   r/w  currentIndex  the selected card (-1 = none); the view draws it, the scene reads it
@@ -22,6 +24,8 @@ Item {
   id: wv
 
   property var host
+  property var options: ({})
+  function opt(key, def) { return (options && options[key] !== undefined) ? options[key] : def }
   readonly property var colors: host ? host.colors : null
   readonly property var model: host ? host.model : null
   readonly property var service: host ? host.service : null

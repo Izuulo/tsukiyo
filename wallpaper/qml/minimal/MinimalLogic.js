@@ -20,12 +20,140 @@ function _keys(v, dflt) {
           .map(function(k) { return k.trim() })
 }
 
-// Picker layouts (minimalUi.view) and the QML file that draws each.
-var VIEWS = ["grid", "coverflow", "filmstrip", "slices", "hex"]
-var VIEW_LABELS = { grid: "Grid", coverflow: "Coverflow", filmstrip: "Filmstrip", slices: "Slices", hex: "Hex" }
-var _VIEW_FILES = { grid: "WallGrid.qml", coverflow: "CoverflowView.qml", filmstrip: "FilmstripView.qml",
-                    slices: "SlicesView.qml", hex: "HexView.qml" }
-function viewFile(view) { return _VIEW_FILES[view] || _VIEW_FILES.grid }
+// ── Views ────────────────────────────────────────────────────────────────────────────────
+// Every picker layout is one entry here. To add a view: write a QML file that extends
+// WallView (copy views/TEMPLATE.md's skeleton), then add an entry below. The view switcher,
+// settings, Tab cycling, presets and the offscreen preview pick it up from this table alone.
+//
+//   id       saved as minimalUi.view
+//   label    shown in the switcher / settings
+//   file     the QML file (relative to qml/minimal/)
+//   group    switcher section: "Strip", "Cards", "Walls", "Honeycomb"
+//   desc     one line under the label in the switcher
+//   options  fixed options this entry passes to the view (several entries can share one file)
+//   params   tunable options the switcher shows for this view, saved in
+//            minimalUi.viewOptions.<id>.<key>:
+//              { key, label, type: "number"|"bool"|"choice", def, from, to, step, choices: [[value, label], ...] }
+//   external true: not a QML view, the switcher hands off (only "caelestia": back to the shell's strip)
+var VIEW_REGISTRY = [
+  { id: "caelestia", label: "Caelestia", group: "Strip", external: true,
+    desc: "The shell's wallpaper strip, with downloads and the Scene panel" },
+
+  { id: "coverflow", label: "Coverflow", file: "CoverflowView.qml", group: "Strip",
+    desc: "Slanted cards tucking in behind the centre one" },
+  { id: "filmstrip", label: "Filmstrip", file: "FilmstripView.qml", group: "Strip",
+    desc: "One row of cards, the selected one a little larger" },
+  { id: "slices", label: "Slices", file: "SlicesView.qml", group: "Strip",
+    desc: "Skewed slices, the selected one opens wide" },
+  { id: "accordion", label: "Accordion", file: "AccordionView.qml", group: "Strip",
+    desc: "An endless ring of cards that fold open around the selected one",
+    params: [
+      { key: "cards", label: "Cards on the ring", type: "number", def: 15, from: 7, to: 25, step: 2 },
+      { key: "fold", label: "Fold", type: "number", def: 0.7, from: 0.2, to: 1, step: 0.05 }
+    ] },
+
+  { id: "depth", label: "Depth", file: "DepthView.qml", group: "Cards",
+    desc: "A stack of cards receding into the distance",
+    params: [
+      { key: "cards", label: "Cards in the stack", type: "number", def: 9, from: 3, to: 15, step: 1 },
+      { key: "spread", label: "Spread", type: "number", def: 1, from: 0.4, to: 2, step: 0.1 }
+    ] },
+  { id: "hand", label: "Hand", file: "HandView.qml", group: "Cards",
+    desc: "A fanned hand of cards; the selected one lifts out",
+    params: [
+      { key: "cards", label: "Cards in the hand", type: "number", def: 7, from: 3, to: 9, step: 1 },
+      { key: "fan", label: "Fan angle", type: "number", def: 40, from: 10, to: 90, step: 5 }
+    ] },
+  { id: "collection", label: "Collection", file: "CollectionView.qml", group: "Cards",
+    desc: "Tilted piles, one per group of wallpapers",
+    params: [
+      { key: "perPile", label: "Cards per pile", type: "number", def: 6, from: 3, to: 12, step: 1 },
+      { key: "tilt", label: "Tilt", type: "number", def: 8, from: 0, to: 20, step: 1 },
+      { key: "groupBy", label: "Piles by", type: "choice", def: "count",
+        choices: [["count", "Count"], ["colour", "Colour"], ["type", "Type"]] }
+    ] },
+
+  { id: "grid", label: "Grid", file: "WallGrid.qml", group: "Walls",
+    desc: "A plain scrolling grid" },
+  { id: "brick", label: "Brick", file: "WallLayoutView.qml", group: "Walls", options: { layout: "brick" },
+    desc: "Rows shifted by half a card, like a brick wall",
+    params: [{ key: "rowHeight", label: "Row height", type: "number", def: 170, from: 90, to: 320, step: 10 }] },
+  { id: "masonry", label: "Masonry", file: "WallLayoutView.qml", group: "Walls", options: { layout: "masonry" },
+    desc: "Columns of pictures at their own shape",
+    params: [{ key: "columns", label: "Columns", type: "number", def: 5, from: 2, to: 9, step: 1 }] },
+  { id: "justified", label: "Justified", file: "WallLayoutView.qml", group: "Walls", options: { layout: "justified" },
+    desc: "Rows that fill the width, each picture at its own shape",
+    params: [{ key: "rowHeight", label: "Row height", type: "number", def: 170, from: 90, to: 320, step: 10 }] },
+  { id: "cylinder", label: "Cylinder", file: "WallLayoutView.qml", group: "Walls", options: { layout: "cylinder" },
+    desc: "The wall wrapped round a drum that turns as you browse",
+    params: [
+      { key: "rows", label: "Rows", type: "number", def: 3, from: 1, to: 5, step: 1 },
+      { key: "curve", label: "Curve", type: "number", def: 1, from: 0.3, to: 1.6, step: 0.1 }
+    ] },
+
+  { id: "hex", label: "Hex", file: "HexView.qml", group: "Honeycomb",
+    desc: "A honeycomb, flat or bent",
+    params: [{ key: "curve", label: "Shape", type: "choice", def: "flat",
+               choices: [["flat", "Flat"], ["bow", "Bow"], ["wave", "Wave"], ["s", "S"], ["cylinder", "Cylinder"]] }] }
+]
+
+// Ready-made combinations of a view and its options (skwd-wall v2's premades). The user's
+// own presets (minimalUi.presets) are saved from the switcher in the same shape.
+var PRESETS = [
+  { label: "Classic slices", view: "slices", options: {} },
+  { label: "Compact geometric", view: "hex", options: { curve: "flat" } },
+  { label: "Honey wave", view: "hex", options: { curve: "wave" } },
+  { label: "Gallery wall", view: "justified", options: { rowHeight: 200 } },
+  { label: "Card hand fan", view: "hand", options: { cards: 7, fan: 50 } },
+  { label: "Depth stack", view: "depth", options: { cards: 9, spread: 1 } },
+  { label: "Drum", view: "cylinder", options: { rows: 3, curve: 1 } }
+]
+
+var VIEW_GROUPS = ["Strip", "Cards", "Walls", "Honeycomb"]
+
+function viewEntry(id) {
+  for (var i = 0; i < VIEW_REGISTRY.length; i++) if (VIEW_REGISTRY[i].id === id) return VIEW_REGISTRY[i]
+  return null
+}
+// views the picker itself can draw (no external hand-offs), in registry order
+var VIEWS = VIEW_REGISTRY.filter(function(v) { return !v.external }).map(function(v) { return v.id })
+var VIEW_LABELS = {}
+for (var _vi = 0; _vi < VIEW_REGISTRY.length; _vi++) VIEW_LABELS[VIEW_REGISTRY[_vi].id] = VIEW_REGISTRY[_vi].label
+function viewFile(view) {
+  var e = viewEntry(view)
+  return (e && e.file) ? e.file : "WallGrid.qml"
+}
+// The options a view gets: each param's default, then the entry's fixed options, then what
+// the user saved (minimalUi.viewOptions.<id>), clamped to the param's range.
+function viewOptions(id, saved) {
+  var e = viewEntry(id)
+  var out = {}
+  if (!e) return out
+  var ps = e.params || []
+  for (var i = 0; i < ps.length; i++) out[ps[i].key] = ps[i].def
+  var fixed = e.options || {}
+  for (var k in fixed) out[k] = fixed[k]
+  var s = (saved && typeof saved === "object") ? saved : {}
+  for (var j = 0; j < ps.length; j++) {
+    var p = ps[j], v = s[p.key]
+    if (v === undefined) continue
+    if (p.type === "number" && typeof v === "number" && !isNaN(v)) out[p.key] = Math.max(p.from, Math.min(p.to, v))
+    else if (p.type === "bool" && typeof v === "boolean") out[p.key] = v
+    else if (p.type === "choice" && p.choices.some(function(c) { return c[0] === v })) out[p.key] = v
+  }
+  return out
+}
+// Tab / shift Tab: the next view the picker draws, wrapping
+function nextView(id, step) {
+  var i = VIEWS.indexOf(id)
+  if (i < 0) return VIEWS[0]
+  return VIEWS[(i + (step || 1) + VIEWS.length) % VIEWS.length]
+}
+function _presets(v) {
+  if (!Array.isArray(v)) return []
+  return v.filter(function(p) { return p && typeof p.label === "string" && p.label.trim() !== "" && VIEWS.indexOf(p.view) >= 0 })
+          .map(function(p) { return { label: p.label.trim(), view: p.view, options: (p.options && typeof p.options === "object") ? p.options : {} } })
+}
 
 function normalizeConfig(data) {
   var d = (data && typeof data === "object") ? data : {}
@@ -46,9 +174,12 @@ function normalizeConfig(data) {
       lightDark: _bool(r.lightDark, true),
       effects: _bool(r.effects, true),
       audio: _bool(r.audio, true),
-      settings: true          // always reachable, otherwise there is no way back
+      settings: true,         // always reachable, otherwise there is no way back
+      views: true             // the view switcher (and the way back to the Caelestia strip)
     },
     // hide all windows while open (Hyprland: switch to empty workspaces; elsewhere: cover the screens)
+    // the search / filter dock on the bottom edge hides until / or the cursor reaches the edge
+    dockAutoHide: _bool(m.dockAutoHide, true),
     hideWindows: _bool(m.hideWindows, _bool(m.coverOtherMonitors, true)),
     previewOnSelect: _bool(m.previewOnSelect, true),
     // after applying, keep the windows hidden until the wallfx transition has played
@@ -59,9 +190,12 @@ function normalizeConfig(data) {
     // Hyprland: while open, switch to a "skwd-wall" submap that only holds the picker's
     // toggle keys, so workspace and other compositor keybinds can't act behind it
     blockKeybinds: _bool(m.blockKeybinds, true),
-    toggleKeys: _keys(m.toggleKeys, ["ALT + X", "SUPER + ALT + W"]),
+    toggleKeys: _keys(m.toggleKeys, ["ALT + X", "SUPER + ALT + X"]),
     font: (typeof m.font === "string" && m.font.trim()) ? m.font.trim() : DEFAULT_FONT,
     view: VIEWS.indexOf(m.view) >= 0 ? m.view : "grid",
+    // per-view options the switcher saves (see VIEW_REGISTRY params; viewOptions() merges and clamps)
+    viewOptions: (m.viewOptions && typeof m.viewOptions === "object") ? m.viewOptions : {},
+    presets: _presets(m.presets),
     grid: {
       columns: _clampInt(g.columns, 2, 10, 5),
       thumbHeight: _clampInt(g.thumbHeight, 80, 400, 180)
@@ -149,6 +283,7 @@ function rowNav(index, key, count) {
 // Rail definition. kind: "panel" slides out beside the rail, "sheet" opens a centred
 // card, "action" fires immediately.
 var _RAIL = [
+  { id: "views",     icon: "\u{f056c}", label: "Views",          kind: "sheet"  },
   { id: "filter",    icon: "\u{f0349}", label: "Library",        kind: "panel"  },
   { id: "wallhaven", icon: "\u{f01da}", label: "Wallhaven",      kind: "sheet"  },
   { id: "steam",     icon: "\u{f04d3}", label: "Steam Workshop", kind: "sheet"  },

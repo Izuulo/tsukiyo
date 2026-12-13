@@ -5,6 +5,12 @@ by liixini (MIT, see `LICENSE`). It adds the minimal UI (`qml/minimal/`: grid, c
 views), wallpaper transitions (`wallfx/`, GPL-3.0, ported from pocket-dots; see `wallfx/LICENSE`), Wallhaven tags on
 download (`scripts/wallhaven-tags`) and fixes for the skwd-daemon it runs under.
 
+Views: the Caelestia strip (Alt+X) stays the default picker. Its **Views** chip (or Super+Alt+X) opens this
+picker full screen in one of its layouts: coverflow, filmstrip, slices, accordion, depth, hand, collection, grid,
+brick, masonry, justified, cylinder and hex (flat, bow, wave, S, cylinder). The shell hides its frame and bar while
+it's open. `v` picks a view, Tab cycles them, `p` peeks full screen, `c` goes back to the strip. Adding a view is
+one QML file plus one registry line: see [`qml/minimal/VIEWS.md`](qml/minimal/VIEWS.md).
+
 It still needs `skwd-daemon` (AUR). The daemon loads this folder through the drop-in in `../systemd/skwd-daemon.service.d/`
 (tsukiyo's `install.sh` installs it). Tests: `tests/run.sh` (unit) and `tests/preview/run.sh` (offscreen render).
 

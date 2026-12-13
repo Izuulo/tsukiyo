@@ -1,0 +1,97 @@
+# Picker views
+
+Every layout of the full-screen picker is one QML file that extends `WallView.qml`, plus
+one entry in `VIEW_REGISTRY` (`MinimalLogic.js`). That's all a new view needs. The view
+switcher (`v` or the rail's Views button) gives it a card with a live preview, its options,
+Tab cycling, presets, the colour scrubber, peek (`p`), card flip (right click / `i`) and the
+offscreen preview harness all pick it up from the registry.
+
+The Caelestia strip is the default wallpaper picker (Alt+X). These views are the "extensions"
+you reach from its **Views** chip. The `caelestia` registry entry (and the `c` key) hands
+back to the strip. While a view is open, the shell hides its frame, bar and drawers
+(`shell/services/Hypr.qml` `wallPickerOpen`, watching the `skwd-wall-minimal` layer), and
+`HyprWindowHider` moves the windows away, so only the picker and the wallpaper are left.
+
+## Add a view in three steps
+
+1. **Write `MyView.qml`** next to the others (skeleton below).
+2. **Register it** in `qmldir` (`MyView 1.0 MyView.qml`) and in `VIEW_REGISTRY`:
+
+   ```js
+   { id: "myview", label: "My view", file: "MyView.qml", group: "Cards",
+     desc: "One line for the switcher card",
+     params: [ { key: "cards", label: "Cards", type: "number", def: 7, from: 3, to: 12, step: 1 } ] },
+   ```
+
+   Several entries can share one file and pass fixed `options` (see `brick`, `masonry`,
+   `justified` and `cylinder`, which all use `WallLayoutView.qml`).
+3. **Look at it** without touching the desktop:
+
+   ```sh
+   SKWD_PREVIEW_VIEW=myview tests/preview/run.sh "" /tmp/myview.png   # the view
+   tests/preview/run.sh views /tmp/views.png                           # the switcher
+   tests/preview/run.sh shell                                          # every QML file loads
+   ```
+
+## The contract (WallView.qml)
+
+| | | |
+|---|---|---|
+| in | `host` | the scene: `colors`, `model` (ListModel of wallpapers), `service`, `cfg`, `currentPath`, `currentWeId`, `viewAvailWidth/Height` |
+| in | `options`, `opt(key, def)` | this entry's options: param defaults, the entry's fixed `options`, then what the user saved |
+| r/w | `currentIndex` | the selected card (-1 = none) |
+| out | `implicitWidth/Height` | the size you want, within `availWidth/availHeight` |
+| out | `framed` | true draws a frosted card behind you; false floats over the wallpaper |
+| out | `navHint` | short key hint ("←→ browse") |
+| fn | `positionAt(i)` | jump (no animation) so card i is in view |
+| fn | `navigate(key)` | `left right up down home end pageup pagedown`: move `currentIndex`, return true. `L.rowNav` / `L.gridNav` do the usual |
+| sig | `activated(item, pickMonitors)` | via `click(area, mouse, idx)`: left applies, right flips the card |
+| out | `cardShape`, `cardRadius`, `cardSlant` | what the card flip lifts out (`rect`, `hex`, `slant`) |
+| in | `liftedIndex` | the card the flip has lifted out: draw it hidden |
+
+Model items have `name, type ("static"|"video"|"we"), thumb (640×360 webp), path, weId,
+videoFile, mtime, hue (0–11 colour group, 12 mono), saturation, richness, applyCount`.
+
+Rules the existing views follow:
+- Tag each card's MouseArea with `objectName: "card-" + index`, so `cardRect()` (card flip) finds it.
+- Hover selects through `hoverSelect(area, x, y, idx)`. Set `busy` while you animate a scroll.
+- Draw the applied wallpaper with a tertiary ring, the selected one with a primary ring, and
+  use `ThumbBadges` for the WE / VID / favourite badges.
+- `fx` is false on the software renderer (offscreen preview): skip `MultiEffect` masks there.
+- Wheel: `RowWheel` turns notches into steps.
+- Keep delegates virtualised (ListView / GridView / PathView, or a fixed pool of recycled
+  cards) so a library of thousands stays smooth.
+
+## Skeleton
+
+```qml
+pragma ComponentBehavior: Bound
+import QtQuick
+import "../services"
+import "MinimalLogic.js" as L
+
+WallView {
+  id: v
+  implicitWidth: availWidth
+  implicitHeight: Math.min(availHeight, 520)
+  framed: false
+  navHint: "←→ browse"
+
+  function navigate(key) { keyboardNav = true; const n = L.rowNav(currentIndex, key, count); if (n >= 0) currentIndex = n; return true }
+  function positionAt(i) { /* scroll so i shows */ }
+
+  Repeater {
+    model: v.model
+    delegate: Item {
+      required property int index
+      required property var model
+      // place the card from index - v.currentIndex, read v.opt("cards", 7) ...
+      Image { anchors.fill: parent; source: parent.model.thumb ? ImageService.fileUrl(parent.model.thumb) : ""; asynchronous: true; sourceSize.width: 640 }
+      MouseArea { objectName: "card-" + parent.index; anchors.fill: parent
+                  acceptedButtons: Qt.LeftButton | Qt.RightButton
+                  onClicked: function(m) { v.click(this, m, parent.index) } }
+    }
+  }
+  RowWheel { anchors.fill: parent; z: 5; onStep: function(n) { v.currentIndex = Math.max(0, Math.min(v.count - 1, v.currentIndex + n)) } }
+}
+```

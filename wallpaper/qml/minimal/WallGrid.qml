@@ -51,6 +51,7 @@ WallView {
   Item {
     id: content
     anchors.fill: parent
+    clip: !wg.fx                      // the fade layer bounds it with fx
     layer.enabled: wg.fx
     layer.effect: MultiEffect {
       maskEnabled: true

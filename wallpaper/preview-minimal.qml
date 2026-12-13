@@ -86,7 +86,9 @@ ShellRoot {
             }
             var s = root.state
             if (s === "filter" || s === "audio" || s === "settings") scene.panel = s
-            else if (s === "wallhaven" || s === "steam" || s === "effects" || s === "advanced") scene.sheet = s
+            else if (s === "wallhaven" || s === "steam" || s === "effects" || s === "advanced" || s === "views") scene.sheet = s
+            else if (s === "peek") scene.peek = true
+            else if (s === "dock") scene.peekDock(600000)
             else if (s === "menu" || s === "flip") {
               var it = scene.plain(scene.model.get(Math.min(2, scene.model.count - 1)))
               menuTimer.it = it
