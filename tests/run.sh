@@ -9,7 +9,7 @@ node --test "$R"/tests/*.test.mjs "$R"/spotlight/tests/*.test.mjs >/dev/null 2>&
   || { echo "node tests failed: node --test tests/*.test.mjs spotlight/tests/*.test.mjs"; fail=1; }
 # Personal details: e-mail addresses and LAN addresses. Upstream code (shell/) and third-party shaders are skipped;
 # config/shell.json names the file manager by full path because ~/.local/bin isn't on Hyprland's PATH.
-if git -C "$R" grep -nIE '@gmail\.|192\.168\.[0-9]+\.[0-9]+[^/0-9]' -- ':!shell' ':!config/cava/shaders' ':!tests/run.sh' \
+if git -C "$R" grep -nIE '/home/[a-z0-9_-]{2,}/|@gmail\.|192\.168\.[0-9]+\.[0-9]+[^/0-9]' -- ':!shell' ':!config/cava/shaders' ':!tests/run.sh' \
      ':!spotlight/tests' ':!spotlight/plugins/*/tests'; then
     echo "personal details committed"; fail=1
 fi

@@ -56,7 +56,10 @@
     "general": {
         "apps": {
             "explorer": [
-                "/home/finnritter/.local/bin/luciole"
+                "sh",
+                "-c",
+                "exec \"$HOME/.local/bin/luciole\" \"$@\"",
+                "luciole"
             ],
             "terminal": [
                 "kitty"
