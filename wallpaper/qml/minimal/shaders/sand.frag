@@ -85,9 +85,11 @@ void main() {
 
     // grains that are here now
     if (progress > 0.0 && col.a < 0.999) {
-        int steps = min(MAXSTEP, int(ceil(fall / cell)) + 1);
+        // floats only: GLSL 1.20 has no integer min(), and strict drivers (NVIDIA)
+        // refuse the int/float casts the cross-compiler would add for it
+        float steps = min(float(MAXSTEP), ceil(fall / cell) + 1.0);
         for (int k = 0; k <= MAXSTEP; ++k) {
-            if (k > steps) break;
+            if (float(k) > steps) break;
             float cy = own.y - float(k);
             if (cy < 0.0) break;
             if (cy * cell > sh) continue;

@@ -66,6 +66,10 @@ Rules the existing views follow:
 - Draw the applied wallpaper with a tertiary ring, the selected one with a primary ring, and
   use `ThumbBadges` for the WE / VID / favourite badges.
 - `fx` is false on the software renderer (offscreen preview): skip `MultiEffect` masks there.
+  Check GPU paths with `SKWD_PREVIEW_GPU=1 tests/preview/run.sh`: offscreen never compiles a
+  shader, and NVIDIA's GLSL compiler refuses int/float mixes (e.g. integer `min()`) that others accept.
+- The host (and model) can be set after the view is built (the views menu does): rebuild on
+  `onModelChanged` as well as on count changes.
 - Wheel: `RowWheel` turns notches into steps.
 - Keep delegates virtualised (ListView / GridView / PathView, or a fixed pool of recycled
   cards) so a library of thousands stays smooth.

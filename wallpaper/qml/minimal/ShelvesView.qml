@@ -108,6 +108,8 @@ WallView {
   Timer { id: rebuildTimer; interval: 40; onTriggered: v._rebuild() }
   function _queue() { rebuildTimer.restart() }
   Component.onCompleted: _rebuild()
+  // the host (and its model) can arrive after we are built: the views menu sets it in onLoaded
+  onModelChanged: _queue()
   Connections {
     target: v.model
     ignoreUnknownSignals: true

@@ -5,7 +5,9 @@
 #   tests/preview/run.sh shell   -> load the real shell.qml offscreen with selectorUi=minimal and
 #                                  fail on any QML load error (catches missing qmldir entries etc.)
 #   SKWD_PREVIEW_VIEW=<registry id> picks the layout, SKWD_PREVIEW_AUTOHIDE=1 hides the rail,
-#   SKWD_PREVIEW_KEYS=right,right,down presses those navigate() keys first (logged as "PREVIEW key").
+#   SKWD_PREVIEW_KEYS=right,right,down presses those navigate() keys first (logged as "PREVIEW key"),
+#   SKWD_PREVIEW_GPU=1 renders in a real (briefly visible) window on the GPU instead of offscreen:
+#   the only way to see shaders and MultiEffect, and to catch shaders a strict driver refuses.
 # Uses a throwaway copy of the config (API keys blanked) so nothing real is written.
 DIR="$(cd "$(dirname "$0")" && pwd)"
 STATE="${1:-}"
@@ -37,7 +39,8 @@ export SKWD_WALL_CONFIG="$TMPCFG"
 export SKWD_WALL_INSTALL="$(cd "$DIR/../.." && pwd)"
 export SKWD_MINIMAL_PREVIEW_OUT="$OUT"
 export SKWD_MINIMAL_PREVIEW_STATE="$STATE"
-unset WAYLAND_DISPLAY
+PLATFORM=offscreen
+if [ -n "$SKWD_PREVIEW_GPU" ]; then PLATFORM=wayland; else unset WAYLAND_DISPLAY; fi
 if [ "$STATE" = "shell" ]; then
   ERRS="$(QT_QPA_PLATFORM=offscreen timeout 12 qs -p "$SKWD_WALL_INSTALL/shell.qml" 2>&1 | sed 's/\x1b\[[0-9;]*m//g' \
     | grep -aE "WARN scene|ERROR|TypeError|ReferenceError|is not a type" \
@@ -58,5 +61,5 @@ for i, l in enumerate(lines):
   if [ -n "$ERRS" ]; then echo "SHELL LOAD FAIL"; echo "$ERRS"; exit 1; fi
   echo "SHELL LOAD OK"; exit 0
 fi
-QT_QPA_PLATFORM=offscreen timeout $(( 40 + ${SKWD_PREVIEW_SHOT_DELAY:-0} / 1000 )) qs --allow-duplicate -p "$DIR/../../preview-minimal.qml" 2>&1 | sed 's/\x1b\[[0-9;]*m//g' | { [ -n "$SKWD_PREVIEW_LOG" ] && cat || grep -aE "PREVIEW|ERROR|Error|TypeError|ReferenceError|WARN.*qml" | head -40; }
+QT_QPA_PLATFORM=$PLATFORM timeout $(( 40 + ${SKWD_PREVIEW_SHOT_DELAY:-0} / 1000 )) qs --allow-duplicate -p "$DIR/../../preview-minimal.qml" 2>&1 | sed 's/\x1b\[[0-9;]*m//g' | { [ -n "$SKWD_PREVIEW_LOG" ] && cat || grep -aE "PREVIEW|ERROR|Error|TypeError|ReferenceError|WARN.*qml|[Ss]hader" | head -40; }
 echo "$OUT"
