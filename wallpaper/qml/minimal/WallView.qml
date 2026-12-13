@@ -18,6 +18,9 @@ import QtQuick
 //   sig  activated(item, pickMonitors), contextRequested(item, x, y)  (x, y in view coords)
 //   out  contextIndex / contextRect, cardShape, cardRadius, cardSlant   (what CardFlip lifts out)
 //   in   liftedIndex   (host.liftedIndex) the card CardFlip has lifted out: draw it hidden
+//   fn   handleKey(e)  optional: the scene offers every key event here first (before its own
+//                      keys: Enter applies, Tab cycles views ...); return true to take it.
+//                      For views with a second place to be, e.g. a sidebar
 //
 // Each view declares positionAt and navigate itself.
 Item {
@@ -44,6 +47,8 @@ Item {
 
   // shader masks need a GPU scene graph; the software renderer (offscreen preview) gets plain images
   readonly property bool fx: GraphicsInfo.api !== GraphicsInfo.Software
+
+  function handleKey(e) { return false }
 
   signal activated(var item, bool pickMonitors)
   signal contextRequested(var item, real x, real y)

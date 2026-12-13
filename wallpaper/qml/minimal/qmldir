@@ -46,3 +46,11 @@ HandView 1.0 HandView.qml
 CollectionView 1.0 CollectionView.qml
 WallLayoutView 1.0 WallLayoutView.qml
 AccordionView 1.0 AccordionView.qml
+CinemaView 1.0 CinemaView.qml
+RiverView 1.0 RiverView.qml
+SandyView 1.0 SandyView.qml
+SpiralView 1.0 SpiralView.qml
+FoldersView 1.0 FoldersView.qml
+ShelvesView 1.0 ShelvesView.qml
+TimelineView 1.0 TimelineView.qml
+SpectrumView 1.0 SpectrumView.qml

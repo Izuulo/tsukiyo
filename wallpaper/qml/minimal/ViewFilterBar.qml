@@ -11,8 +11,11 @@ Item {
   property var service
   property bool backed: false          // own frosted pill (when the view has no card behind it)
   readonly property bool searchFocused: search.activeFocus
-  // Return / Esc on an empty field: hand the keyboard back to the scene
+  // Esc on an empty field / Tab: hand the keyboard back to the scene
   signal searchDone()
+  // while typing: a browse key for the view, and ↵ (ctrl: pick monitors)
+  signal navKey(string key)
+  signal applyRequested(bool pickMonitors)
 
   function focusSearch() { search.forceActiveFocus(); search.selectAll() }
 
@@ -51,7 +54,8 @@ Item {
 
     // search
     Rectangle {
-      width: 250
+      width: search.activeFocus ? 320 : 250
+      Behavior on width { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
       height: 30
       radius: 10
       color: fb.colors ? fb.colors.alpha(fb.colors.surfaceText, search.activeFocus ? 0.08 : 0.05) : "#10ffffff"
@@ -80,21 +84,30 @@ Item {
         selectByMouse: true
         text: fb.service ? fb.service.nameQuery : ""
         onTextEdited: if (fb.service) fb.service.nameQuery = text
-        // Esc clears the search; on an empty field it falls through to the
-        // scene, which closes the open panel or the picker
+        // Esc clears the search; on an empty field it leaves the field (a second Esc closes)
         Keys.onEscapePressed: function(e) {
-          if (text !== "") { text = ""; if (fb.service) fb.service.nameQuery = ""; e.accepted = true }
-          else { fb.searchDone(); e.accepted = false }
+          if (text !== "") { text = ""; if (fb.service) fb.service.nameQuery = "" }
+          else fb.searchDone()
+          e.accepted = true
         }
-        Keys.onReturnPressed: function(e) { fb.searchDone(); e.accepted = true }
-        Keys.onEnterPressed: function(e) { fb.searchDone(); e.accepted = true }
-        // arrows leave the field and browse (so typing then ↓/→ just works)
-        Keys.onUpPressed: function(e) { fb.searchDone(); e.accepted = false }
-        Keys.onDownPressed: function(e) { fb.searchDone(); e.accepted = false }
+        // Browsing while typing: arrows and page keys move the selection in the view and the
+        // field keeps the keyboard, so you can type, look, refine. shift + ←/→ still moves
+        // the text cursor. ↵ applies the selected wallpaper, Tab hands the keyboard back.
+        Keys.onPressed: function(e) {
+          const shift = e.modifiers & Qt.ShiftModifier
+          const k = e.key === Qt.Key_Up ? "up" : e.key === Qt.Key_Down ? "down"
+            : e.key === Qt.Key_PageUp ? "pageup" : e.key === Qt.Key_PageDown ? "pagedown"
+            : (e.key === Qt.Key_Left && !shift) ? "left" : (e.key === Qt.Key_Right && !shift) ? "right" : ""
+          if (k !== "") { fb.navKey(k); e.accepted = true; return }
+          if (e.key === Qt.Key_Return || e.key === Qt.Key_Enter) {
+            fb.applyRequested(!!(e.modifiers & Qt.ControlModifier)); e.accepted = true; return
+          }
+          if (e.key === Qt.Key_Tab || e.key === Qt.Key_Backtab) { fb.searchDone(); e.accepted = true; return }
+        }
         Text {
           visible: !search.text
           anchors.verticalCenter: parent.verticalCenter
-          text: search.activeFocus ? "type to search" : "Search   /"
+          text: search.activeFocus ? "type to filter · arrows browse · ↵ apply" : "Search   /"
           font: search.font
           color: fb.colors ? fb.colors.alpha(fb.colors.surfaceText, 0.4) : "#777"
         }

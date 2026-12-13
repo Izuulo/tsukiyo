@@ -14,6 +14,7 @@ ShellRoot {
   readonly property string state: Quickshell.env("SKWD_MINIMAL_PREVIEW_STATE") || ""
   // SKWD_MINIMAL_PREVIEW_QUERY=asa: type that into the search first and log what it finds
   readonly property string query: Quickshell.env("SKWD_MINIMAL_PREVIEW_QUERY") || ""
+  readonly property var keys: (Quickshell.env("SKWD_PREVIEW_KEYS") || "").split(",").filter(function(k) { return k !== "" })
   readonly property int pw: parseInt(Quickshell.env("SKWD_MINIMAL_PREVIEW_W") || "2560")
   readonly property int ph: parseInt(Quickshell.env("SKWD_MINIMAL_PREVIEW_H") || "1440")
 
@@ -101,7 +102,22 @@ ShellRoot {
             } else if (s === "scrolled") {
               scene.forceActiveFocus()
             }
+            // SKWD_PREVIEW_KEYS=right,right,down: drive the view's navigate() first, logging where it lands
+            if (root.keys.length > 0 && scene.view) { keyTimer.start(); return }
             grabTimer.restart()
+          }
+        }
+        Timer {
+          id: keyTimer
+          property int at: 0
+          interval: 350
+          repeat: true
+          onTriggered: {
+            if (at >= root.keys.length) { stop(); grabTimer.restart(); return }
+            var k = root.keys[at++]
+            var before = scene.view.currentIndex
+            var ok = scene.view.navigate(k)
+            console.warn("PREVIEW key " + k + ": " + before + " -> " + scene.view.currentIndex + (ok ? "" : " (not handled)"))
           }
         }
         Timer {

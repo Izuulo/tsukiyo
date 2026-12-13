@@ -23,12 +23,16 @@ back to the strip. While a view is open, the shell hides its frame, bar and draw
      params: [ { key: "cards", label: "Cards", type: "number", def: 7, from: 3, to: 12, step: 1 } ] },
    ```
 
+   Add `zoom: { key: "cards", dir: -1 }` to name the number param ctrl + wheel / ctrl ± steps
+   (dir -1 when a bigger value means smaller cards).
+
    Several entries can share one file and pass fixed `options` (see `brick`, `masonry`,
    `justified` and `cylinder`, which all use `WallLayoutView.qml`).
 3. **Look at it** without touching the desktop:
 
    ```sh
    SKWD_PREVIEW_VIEW=myview tests/preview/run.sh "" /tmp/myview.png   # the view
+   SKWD_PREVIEW_VIEW=myview SKWD_PREVIEW_KEYS=right,down,pagedown tests/preview/run.sh   # logs where each key lands
    tests/preview/run.sh views /tmp/views.png                           # the switcher
    tests/preview/run.sh shell                                          # every QML file loads
    ```
@@ -44,7 +48,8 @@ back to the strip. While a view is open, the shell hides its frame, bar and draw
 | out | `framed` | true draws a frosted card behind you; false floats over the wallpaper |
 | out | `navHint` | short key hint ("←→ browse") |
 | fn | `positionAt(i)` | jump (no animation) so card i is in view |
-| fn | `navigate(key)` | `left right up down home end pageup pagedown`: move `currentIndex`, return true. `L.rowNav` / `L.gridNav` do the usual |
+| fn | `navigate(key)` | `left right up down home end pageup pagedown`: move `currentIndex`, return true. `L.rowNav` / `L.gridNav` do the usual. The search field forwards arrows and page keys here too, so it must work while the field has focus |
+| fn | `handleKey(e)` | optional: offered every key event before the scene's own keys (↵ applies, esc closes, Tab cycles); return true to take it. For a view with a second place to be (Folders' sidebar) |
 | sig | `activated(item, pickMonitors)` | via `click(area, mouse, idx)`: left applies, right flips the card |
 | out | `cardShape`, `cardRadius`, `cardSlant` | what the card flip lifts out (`rect`, `hex`, `slant`) |
 | in | `liftedIndex` | the card the flip has lifted out: draw it hidden |
@@ -53,6 +58,9 @@ Model items have `name, type ("static"|"video"|"we"), thumb (640×360 webp), pat
 videoFile, mtime, hue (0–11 colour group, 12 mono), saturation, richness, applyCount`.
 
 Rules the existing views follow:
+- Keyboard first: the arrow that points at a card moves to it. Two-axis layouts use ↑↓ for the
+  second axis; page keys jump about a screenful; holding a key stays smooth (animate from the
+  running animation's target). `navHint` says what the keys do.
 - Tag each card's MouseArea with `objectName: "card-" + index`, so `cardRect()` (card flip) finds it.
 - Hover selects through `hoverSelect(area, x, y, idx)`. Set `busy` while you animate a scroll.
 - Draw the applied wallpaper with a tertiary ring, the selected one with a primary ring, and
