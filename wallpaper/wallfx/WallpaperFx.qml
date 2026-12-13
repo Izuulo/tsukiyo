@@ -31,6 +31,11 @@
 // Bottom layer above this one, so it starts only once the outline has played on
 // its preview: it then maps over the same still and this layer fades out under it.
 //
+// NOCTALIA (EXTRA._target = "noctalia", only when wallfx apply was given _outline): step 3 is `wallfx noctalia-switch`
+// (`noctalia msg wallpaper-set`, plus a video / scene handed to skwd-daemon on top of its still, as without the
+// outline). Noctalia always plays its own transition, so the layer stays covered for EXTRA._hold ms (its
+// transition_duration and a margin) and it runs unseen underneath. A scene waits for the end of the run, as above.
+//
 // CROPS (Caelestia only). EXTRA._crops / _oldCrops hold, per output, the part of the new / old picture that screen
 // shows ([x, y, w, h], 0..1): the helper centres it on the subject, and Caelestia draws the same rect once the layer
 // steps aside. An output without one gets the centred cover crop (awww's, and a video's or scene's).
@@ -68,7 +73,9 @@ Scope {
     property string extra: "{}"       // more wall.apply params for the daemon (neighbors, screens)
     property bool video: false        // the change is a video: newPath is its first frame
     property bool caelestia: false    // Caelestia shows the wallpaper, not awww
-    property bool scene: false        // Caelestia + an Engine scene: swap after the run (see above)
+    property bool noctalia: false     // Noctalia shows the wallpaper (an outline it was asked for)
+    property int hold: 1750           // Noctalia: ms its own transition takes under the layer (EXTRA._hold)
+    property bool scene: false        // Caelestia / Noctalia + an Engine scene: swap after the run (see above)
     // Per-screen crops of the pictures, {output: [x, y, w, h]} in the picture's own 0..1 space: the part of it that
     // screen shows. The helper centres the window on the subject and Caelestia draws the same rect (see below); an
     // output without one gets the plain centred cover crop. EXTRA._crops: the new picture, _oldCrops: the old one.
@@ -125,7 +132,9 @@ Scope {
         root.extra = ex || "{}"
         try { const x = JSON.parse(root.extra); root.video = !!(x._video || x._we) } catch (e) { root.video = false }
         try { root.caelestia = JSON.parse(root.extra)._target === "caelestia" } catch (e) { root.caelestia = false }
-        try { root.scene = root.caelestia && !!JSON.parse(root.extra)._we } catch (e) { root.scene = false }
+        try { root.noctalia = JSON.parse(root.extra)._target === "noctalia" } catch (e) { root.noctalia = false }
+        try { const h = Number(JSON.parse(root.extra)._hold); root.hold = isFinite(h) && h > 0 ? h : 1750 } catch (e) { root.hold = 1750 }
+        try { root.scene = (root.caelestia || root.noctalia) && !!JSON.parse(root.extra)._we } catch (e) { root.scene = false }
         root.crops = root.cropMap("_crops"); root.oldCrops = root.cropMap("_oldCrops")
         root.ember = root.lifted(Qt.color(em || "orange"))
         root.ink = Qt.color(ik || "white")
@@ -156,7 +165,8 @@ Scope {
         if (!root.swapped) {
             if (root.scene && root.swapGen !== root.gen) root.swap()
             root.phase = "held"
-            watchdog.interval = root.video ? 8000 : 2500    // a video player takes a moment to start
+            watchdog.interval = Math.max(root.video ? 8000 : 2500,    // a video player takes a moment to start
+                                         root.noctalia ? root.hold + 1000 : 0)
             watchdog.restart()
             return
         }
@@ -166,8 +176,16 @@ Scope {
     function outputArgs() {
         return root.outputs.length ? ["--outputs", root.outputs.join(",")] : []
     }
+    function noctaliaSwitch(path) {
+        return [root.helper, "noctalia-switch", "--extra", root.extra, path].concat(root.outputs)
+    }
     function swap() {
         root.swapGen = root.gen
+        if (root.noctalia) {
+            awww.command = root.noctaliaSwitch(root.newPath)
+            awww.running = true
+            return
+        }
         if (root.caelestia) {
             awww.command = [root.helper, "caelestia-set", "--extra", root.extra, root.newPath]
             awww.running = true
@@ -178,6 +196,7 @@ Scope {
     }
     // The daemon still does the "apply": state, matugen, skwd.wall.applied.
     function daemonApply(path) {
+        if (root.noctalia) { Quickshell.execDetached(root.noctaliaSwitch(path)); return }
         if (root.caelestia) { Quickshell.execDetached([root.helper, "caelestia-set", "--extra", root.extra, path]); return }
         Quickshell.execDetached([root.helper, "daemon-apply", "--extra", root.extra, path].concat(root.outputs))
     }
@@ -220,6 +239,8 @@ Scope {
             if (root.swapGen !== root.gen) return
             const n = root.newPath
             // its crossfade; a scene: linux-wallpaperengine's first frames
+            // Noctalia's own transition, out of sight
+            if (code === 0 && root.noctalia) { settle.interval = root.hold; settle.restart(); return }
             if (code === 0 && root.caelestia) { settle.interval = root.scene ? 1500 : 700; settle.restart(); return }
             if (code === 0 && root.video) {
                 // awww holds the first frame now; uncover once the video is up on top of it
