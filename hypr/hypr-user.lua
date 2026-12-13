@@ -179,6 +179,15 @@ hl.bind("SUPER + SHIFT + T", hl.dsp.exec_cmd(home .. "/.local/bin/theme-mode tog
 hl.bind("ALT + X", hl.dsp.exec_cmd("qs -c caelestia ipc call launcher wallpaper"))   -- wallpaper strip (>wallpaper: pictures, videos, Engine scenes, Wallhaven, Workshop); again closes it
 hl.bind("SUPER + ALT + X", hl.dsp.exec_cmd("skwd wall toggle"))   -- full-screen views (coverflow, depth, hand, walls ...; the strip's Views chip): frame, bar and windows step aside; c goes back to the strip
 
+-- ## Desktops
+-- The dots switcher (~/.local/bin/dots) swaps the whole desktop; tsukiyo is its base, every recovery lands here.
+-- "Switching to ..." overlay right after a switch, until Caelestia's layers are up (does nothing otherwise).
+hl.on("hyprland.start", function()
+    hl.exec_cmd(home .. "/.local/bin/dots splash in")
+end)
+hl.layer_rule({ match = { namespace = "dots-switch" }, blur = true, animation = "fade" })   -- the overlay: glass over the wallpaper
+hl.bind("SUPER + CTRL + ALT + Y", hl.dsp.exec_cmd(home .. "/.local/bin/dots switch yomichi"))   -- switch to the yomichi desktop (dots; Super+Ctrl+Alt+T there comes back)
+
 -- ## Look
 -- kitty draws its own see-through background, so Hyprland keeps it opaque and its text stays crisp.
 hl.window_rule({ match = { class = "kitty" }, opacity = "1.0 override" })
