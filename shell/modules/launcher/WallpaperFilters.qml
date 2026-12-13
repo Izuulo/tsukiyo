@@ -36,9 +36,10 @@ Item {
 
     signal downloadRequested
     signal folderRequested
+    signal viewsRequested // tsukiyo: open the full-screen picker views (skwd-wall)
     signal sceneRequested
 
-    implicitWidth: row.implicitWidth + Tokens.spacing.large + (scene.visible ? scene.implicitWidth + Tokens.spacing.small : 0) + folder.implicitWidth + Tokens.spacing.small + download.implicitWidth
+    implicitWidth: row.implicitWidth + Tokens.spacing.large + (scene.visible ? scene.implicitWidth + Tokens.spacing.small : 0) + views.implicitWidth + Tokens.spacing.small + folder.implicitWidth + Tokens.spacing.small + download.implicitWidth
     implicitHeight: row.implicitHeight
 
     Row {
@@ -76,13 +77,25 @@ Item {
         id: scene
 
         visible: WallScene.active
-        anchors.right: folder.left
+        anchors.right: views.left
         anchors.rightMargin: Tokens.spacing.small
         anchors.verticalCenter: parent.verticalCenter
         on: root.sceneOpen && !WallScene.target
         icon: WallScene.paused ? "pause_circle" : "tune"
         label: WallScene.playingWeId ? Tr.tr("Scene") : Tr.tr("Video") // what plays, not the card right-clicked
         onClicked: root.sceneRequested()
+    }
+
+    // tsukiyo: the full-screen views (coverflow, depth, hand, wall layouts ...), skwd-wall's minimal picker
+    FilterChip {
+        id: views
+
+        anchors.right: folder.left
+        anchors.rightMargin: Tokens.spacing.small
+        anchors.verticalCenter: parent.verticalCenter
+        icon: "view_carousel"
+        label: Tr.tr("Views")
+        onClicked: root.viewsRequested()
     }
 
     // opens the wallpaper folder in the file manager

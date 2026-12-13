@@ -38,6 +38,13 @@ Singleton {
 
     property string lastSpecialWorkspace: ""
 
+    // Izuulo/caelestia: the full-screen wallpaper picker (skwd-wall's minimal UI, layer "skwd-wall-minimal") is open.
+    // The frame, bar and drawers step aside while it is (ContentWindow.hideChrome). Driven by Hyprland's own layer
+    // events, so a picker that crashes or is killed still brings the shell back (closelayer fires either way).
+    property int wallPickerLayers: 0
+    readonly property bool wallPickerOpen: wallPickerLayers > 0
+    readonly property string wallPickerNamespace: "skwd-wall-minimal"
+
     signal configReloaded
 
     function dispatch(request: string): void {
@@ -126,7 +133,10 @@ Singleton {
             if (n.endsWith("v2"))
                 return;
 
-            if (n === "configreloaded") {
+            if (n === "openlayer" || n === "closelayer") {
+                if (event.data === root.wallPickerNamespace)
+                    root.wallPickerLayers = Math.max(0, root.wallPickerLayers + (n === "openlayer" ? 1 : -1));
+            } else if (n === "configreloaded") {
                 root.configReloaded();
                 root.reloadDynamicConfs();
             } else if (["workspace", "moveworkspace", "activespecial", "focusedmon"].includes(n)) {
