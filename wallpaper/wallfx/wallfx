@@ -81,6 +81,7 @@ VENV = os.path.join(HOME, ".local", "share", "wallfx")
 VENV_PY = os.path.join(VENV, "venv", "bin", "python")
 FX_SHELL = os.path.join(HERE, "shell.qml")
 NOCTALIA_PLAYING = os.path.join(HOME, ".local", "state", "wallfx", "noctalia-playing.json")
+NOCTALIA_SETTLE = 250   # ms the outline stays after a wallpaper-set that changes nothing (extra["_already"])
 
 FIELD_MAX = 1280    # long side of an outline map
 SD_RANGE = 16.0     # signed distance stored in +-16 map px around the outline
@@ -1426,8 +1427,142 @@ def _stop_players(outputs):
             pass
 
 
+def _noctalia_hold():
+    """ms to keep the outline over the screen after `wallpaper-set`: Noctalia's own transition plays unseen under it."""
+    try:
+        r = subprocess.run(["noctalia", "msg", "config-get", "wallpaper.transition_duration"],
+                           capture_output=True, text=True, timeout=2)
+        ms = float(r.stdout.strip()) if r.returncode == 0 else 1500
+    except (OSError, ValueError, subprocess.TimeoutExpired):
+        ms = 1500
+    return int(max(0, min(ms, 10000))) + 250           # + a margin for its first frames
+
+
+def _noctalia_switch_on():
+    """yoake's switch in Noctalia's settings (plugin_settings.yoake/wallfx.outline): anything but `true`, or no
+    answer, is off."""
+    try:
+        r = subprocess.run(["noctalia", "msg", "config-get", "plugin_settings.yoake/wallfx.outline"],
+                           capture_output=True, text=True, timeout=2)
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+    return r.returncode == 0 and r.stdout.strip() == "true"
+
+
+def _noctalia_outline_on(extra):
+    """Play the outline? extra["_outline"] (true / false) if given, else yoake's switch (the picker doesn't say)."""
+    if "_outline" in extra:
+        return extra["_outline"] is True
+    return _noctalia_switch_on()
+
+
+def _noctalia_get(out):
+    """The picture Noctalia shows on OUT now ("" if none)."""
+    try:
+        r = subprocess.run(["noctalia", "msg", "wallpaper-get", out], capture_output=True, text=True, timeout=2)
+    except (OSError, subprocess.TimeoutExpired):
+        return ""
+    p = r.stdout.strip() if r.returncode == 0 else ""
+    return p if os.path.isfile(p) else ""
+
+
+def noctalia_switch(img, outputs, extra):
+    """The switch itself, with the outline covering the screen (the fx instance calls `wallfx noctalia-switch`): IMG
+    becomes Noctalia's picture; a video (extra["_video"]) or scene (extra["_we"]) goes to skwd-daemon on top of it, and
+    a picture stops what played on OUTPUTS (extra["_scenes"]: a scene too, on every screen). As _noctalia_apply does,
+    minus the bookkeeping, which _noctalia_outline did before the outline started."""
+    _thaw_players()
+    extra = extra or {}
+    screens = list(extra.get("screens") or outputs or [m.get("name") for m in _monitors() if m.get("name")])
+    we = extra.get("_we")
+    if we:
+        _clear_covers(screens, "we")
+        if img:
+            noctalia_set(img, screens)
+        return daemon_apply_we(str(we), screens, extra)
+    video = extra.get("_video")
+    if video:
+        _clear_covers(outputs, "video")
+        if img:
+            noctalia_set(img, outputs)
+        return daemon_apply(video, outputs, _audio(extra))
+    _stop_players(outputs)
+    if extra.get("_scenes"):
+        _clear_covers([], "static")
+    return noctalia_set(img, outputs)
+
+
+def _noctalia_outline(img, outputs, extra):
+    """extra["_outline"]: the outline plays over the old picture and Noctalia is switched under it once it covers the
+    screen (WallpaperFx.qml's noctalia branch), then held for Noctalia's own transition. None: no outline can be
+    made (no maps, a file it can't use), nothing has changed yet, and the caller does the plain change."""
+    _thaw_players()
+    screens = list(extra.get("screens") or outputs or [m.get("name") for m in _monitors() if m.get("name")])
+    fx_extra = {"_target": "noctalia", **_audio(extra)}
+    we = extra.get("_we")
+    if we:
+        img = img if img and os.path.isfile(img) else _scene_still(we, "")
+        if not img:
+            return None
+        fx_extra.update({"_we": str(we), "screens": screens})
+        outputs = screens
+    img = os.path.realpath(img)
+    if not os.path.isfile(img):
+        return None
+    video = None if we else (extra.get("_video") or (img if _is_video(img) else None))
+    if video:
+        still = img if img != video else frame(video)
+        if not still:
+            return None
+        fx_extra["_video"] = video
+        img = os.path.realpath(still)
+    if not img.lower().endswith(IMAGE_EXTS):
+        return None
+    choice = choose(img)
+    if not choice:
+        return None
+    kind, field, line = choice
+    ember, ink = colors(img)
+    names = outputs or [m.get("name") for m in _monitors() if m.get("name")]
+    # extra["_olds"]: what the screens showed before (yoake's wallsync, for a change Noctalia already made itself: it
+    # shows the new picture now, so the outline starts from the one before). Else what Noctalia shows now.
+    given = extra.get("_olds") if isinstance(extra.get("_olds"), dict) else None
+    olds = {n: (given.get(n) if given and isinstance(given.get(n), str) and os.path.isfile(given.get(n)) else "")
+            or ("" if given else _noctalia_get(n)) or img for n in names}
+    # extra["_already"]: Noctalia already shows IMG (its transition ran before the outline covered the screen), so
+    # the switch's wallpaper-set changes nothing on screen and there is nothing to hold for.
+    fx_extra["_hold"] = NOCTALIA_SETTLE if extra.get("_already") else _noctalia_hold()
+    # Recorded before Noctalia is switched (yoake's wallsync tells wallfx's changes from Noctalia's own by it).
+    before = noctalia_playing()
+    if we:
+        _noctalia_mark(screens, {"type": "we", "we_id": str(we), "still": img})
+    elif video:
+        _noctalia_mark(screens, {"type": "video", "path": video, "still": img})
+    else:
+        scenes = {w.get("we_id") for o, w in before.items() if o in screens and w.get("type") == "we"}
+        gone = [o for o, w in before.items() if w.get("type") == "we" and w.get("we_id") in scenes]
+        _noctalia_mark(sorted(set(screens) | set(gone)), None)
+        if scenes:
+            fx_extra["_scenes"] = True
+    if not given and any(o in before for o in names) and _freeze_players():
+        # A video / scene plays over Noctalia's still: start from a screenshot of it, paused until the switch.
+        shot = _shoot_now(names)
+        if shot:
+            olds = shot
+        else:
+            _thaw_players()
+    if not _play([img, kind, field, line, ember, ink, json.dumps(olds), ",".join(outputs), json.dumps(fx_extra)]):
+        _state("skip")
+        return 0 if noctalia_switch(img, outputs, fx_extra) else 1
+    return 0
+
+
 def _noctalia_apply(img, outputs, extra):
     """Noctalia draws pictures; skwd-daemon plays videos and scenes on top of their still."""
+    if _noctalia_outline_on(extra or {}):
+        code = _noctalia_outline(img, outputs, extra)
+        if code is not None:
+            return code
     _state("skip")
     _thaw_players()
     extra = extra or {}
@@ -1506,6 +1641,8 @@ def main(argv):
         # transition started from goes now, out of sight
         _clear_covers(rest[1:], "video" if extra.get("_video") or _is_video(rest[0]) else "static")
         return 0 if daemon_apply(rest[0], rest[1:], extra) else 1
+    if cmd == "noctalia-switch":
+        return 0 if rest and noctalia_switch(rest[0], rest[1:], extra) else 1
     if cmd == "caelestia-set":
         return 0 if rest and caelestia_set(os.path.realpath(rest[0]) if rest[0] else "", extra) else 1
     if cmd == "choose":
