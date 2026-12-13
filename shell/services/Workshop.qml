@@ -31,11 +31,15 @@ Singleton {
     property var local: ({}) // Workshop id -> true when it's in the Workshop folder
     property var status: ({}) // Workshop id -> skwd's status (queued / downloading / done / error / auth_error)
     property var progress: ({}) // Workshop id -> 0..1
-    property string message: "" // skwd's line about the running download (e.g. a Steam login it needs)
+    // skwd's line about the running download, or (loginNeeded) how to give steamcmd the Steam login it's missing
+    readonly property string message: loginNeeded ? qsTr("Steam login needed: run `steamcmd +login %1 +quit` in a terminal, then download again").arg(steamUser || "<username>") : skwdMessage
+    property string skwdMessage: ""
+    property bool loginNeeded: false
 
     signal downloaded(string id, bool andApply)
 
     property string apiKey: ""
+    property string steamUser: "" // skwd-wall's steam.username: steamcmd logs in as this (shown in the login hint)
     property string weDir: `${home}/.local/share/Steam/steamapps/workshop/content/431960`
     readonly property string home: Quickshell.env("HOME")
     readonly property string cacheDir: `${Quickshell.env("XDG_CACHE_HOME") || home + "/.cache"}/skwd-wall`
@@ -174,6 +178,7 @@ Singleton {
             try {
                 const c = JSON.parse(text());
                 root.apiKey = c.steam?.apiKey ?? "";
+                root.steamUser = c.steam?.username ?? "";
                 if (c.paths?.steamWorkshop)
                     root.weDir = c.paths.steamWorkshop.replace(/^~/, root.home);
                 else if (c.paths?.steam)
@@ -209,7 +214,12 @@ Singleton {
             }
             root.status = st;
             root.progress = pr;
-            root.message = obj.activeMessage ?? "";
+            // Izuulo/caelestia: when steamcmd has no saved login skwd pauses the queue, but its "Logging in..." line
+            // lands after its own "login required" one and stays up as if it were still trying. While paused with
+            // nothing running, say what's actually needed instead (a new download clears it once it starts).
+            const busy = Object.values(st).some(s => s === "queued" || s === "downloading");
+            root.loginNeeded = !!obj.authPaused && !busy;
+            root.skwdMessage = obj.activeMessage ?? "";
             if (done.length) {
                 const l = Object.assign({}, root.local);
                 for (const id of done)
