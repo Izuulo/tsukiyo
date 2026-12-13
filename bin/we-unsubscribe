@@ -1,0 +1,153 @@
+#!/usr/bin/env python3
+"""we-unsubscribe [ID...] [--orphans] [--wait SECS] -> unsubscribe Wallpaper Engine Workshop items.
+
+Deleting a Workshop item's folder isn't enough: while the account is still subscribed, Steam downloads it
+again. This asks the running Steam client to unsubscribe (ISteamUGC::UnsubscribeItem, through the
+libsteam_api that skwd-daemon ships), the same as clicking Unsubscribe on the Workshop page.
+
+ID...      queue these Workshop ids, then unsubscribe everything queued
+--orphans  also queue every item Steam lists as installed that has no folder any more (deleted earlier)
+--wait N   wait up to N seconds for Steam to come up (the .path unit uses this as Steam starts)
+
+Steam must be running and logged in as the Wallpaper Engine owner. If it isn't, the ids stay in
+~/.local/state/tsukiyo/we-unsubscribe and systemd/tsukiyo-we-unsubscribe.path runs this again when
+Steam starts. The shell's wallpaper strip runs `we-unsubscribe ID` when an engine wallpaper is deleted."""
+import ctypes, os, re, sys, time
+
+APPID = 431960
+HOME = os.path.expanduser("~")
+STATE = os.path.join(os.environ.get("XDG_STATE_HOME", f"{HOME}/.local/state"), "tsukiyo", "we-unsubscribe")
+LIBS = ["/usr/lib/skwd-daemon/libsteam_api.so", f"{HOME}/.local/share/Steam/linux64/libsteam_api.so"]
+SUBSCRIBED = 1  # EItemState k_EItemStateSubscribed
+
+
+def read_queue():
+    try:
+        with open(STATE) as f:
+            return [l.strip() for l in f if l.strip().isdigit()]
+    except FileNotFoundError:
+        return []
+
+
+def write_queue(ids):
+    os.makedirs(os.path.dirname(STATE), exist_ok=True)
+    tmp = STATE + ".tmp"
+    with open(tmp, "w") as f:
+        f.write("".join(f"{i}\n" for i in ids))
+    os.replace(tmp, STATE)
+
+
+def steam_dirs():
+    roots = [f"{HOME}/.local/share/Steam", f"{HOME}/.steam/steam"]
+    return [f"{r}/steamapps/workshop" for r in roots if os.path.isdir(f"{r}/steamapps/workshop")]
+
+
+def orphans():
+    """Items Steam's manifest lists as installed whose content folder is gone."""
+    out = set()
+    for w in steam_dirs():
+        try:
+            text = open(f"{w}/appworkshop_{APPID}.acf").read()
+        except OSError:
+            continue
+        i = text.find('"WorkshopItemsInstalled"')
+        if i < 0:
+            continue
+        j, depth = text.find("{", i), 0
+        for k in range(j, len(text)):
+            depth += {"{": 1, "}": -1}.get(text[k], 0)
+            if depth == 0:
+                break
+        for wid in re.findall(r'^\t\t"(\d+)"$', text[j:k], re.M):
+            if not os.path.isdir(f"{w}/content/{APPID}/{wid}"):
+                out.add(wid)
+    return sorted(out)
+
+
+def steam_up():
+    try:
+        pid = int(open(f"{HOME}/.steam/steam.pid").read().strip())
+        os.kill(pid, 0)
+        return True
+    except (OSError, ValueError):
+        return False
+
+
+def init_steam():
+    lib = next((l for l in LIBS if os.path.exists(l)), None)
+    if not lib:
+        sys.exit("we-unsubscribe: no libsteam_api.so (is skwd-daemon installed?)")
+    os.environ["SteamAppId"] = os.environ["SteamGameId"] = str(APPID)
+    api = ctypes.CDLL(lib)
+    api.SteamAPI_IsSteamRunning.restype = ctypes.c_bool
+    if not api.SteamAPI_IsSteamRunning():
+        return None
+    err = ctypes.create_string_buffer(1024)
+    api.SteamInternal_SteamAPI_Init.restype = ctypes.c_int
+    api.SteamInternal_SteamAPI_Init.argtypes = [ctypes.c_char_p, ctypes.c_char_p]
+    if api.SteamInternal_SteamAPI_Init(b"STEAMUGC_INTERFACE_VERSION018\0\0", err) != 0:
+        print(f"we-unsubscribe: Steam API init failed: {err.value.decode(errors='replace')}", file=sys.stderr)
+        return None
+    api.SteamAPI_SteamUGC_v018.restype = ctypes.c_void_p
+    ugc = api.SteamAPI_SteamUGC_v018()
+    if not ugc:
+        api.SteamAPI_Shutdown()
+        return None
+    api.SteamAPI_ISteamUGC_UnsubscribeItem.restype = ctypes.c_uint64
+    api.SteamAPI_ISteamUGC_UnsubscribeItem.argtypes = [ctypes.c_void_p, ctypes.c_uint64]
+    api.SteamAPI_ISteamUGC_GetItemState.restype = ctypes.c_uint32
+    api.SteamAPI_ISteamUGC_GetItemState.argtypes = [ctypes.c_void_p, ctypes.c_uint64]
+    return api, ugc
+
+
+def main(argv):
+    add, wait, i = [], 0, 0
+    while i < len(argv):
+        a = argv[i]
+        if a == "--orphans":
+            add += orphans()
+        elif a == "--wait":
+            i += 1
+            wait = int(argv[i])
+        elif a.isdigit():
+            add.append(a)
+        else:
+            sys.exit(__doc__)
+        i += 1
+    queue = list(dict.fromkeys(read_queue() + add))
+    write_queue(queue)
+    if not queue:
+        return 0
+
+    deadline = time.monotonic() + wait
+    steam = None
+    while True:
+        if steam_up():
+            steam = init_steam()
+        if steam or time.monotonic() >= deadline:
+            break
+        time.sleep(5)
+    if not steam:
+        print(f"we-unsubscribe: Steam isn't running; {len(queue)} queued for when it starts", file=sys.stderr)
+        return 0
+
+    api, ugc = steam
+    for wid in queue:
+        if api.SteamAPI_ISteamUGC_GetItemState(ugc, int(wid)) & SUBSCRIBED:
+            api.SteamAPI_ISteamUGC_UnsubscribeItem(ugc, int(wid))
+    # the calls are async: pump callbacks until Steam reports them unsubscribed (or give up after 20s)
+    left = queue
+    end = time.monotonic() + 20
+    while left and time.monotonic() < end:
+        api.SteamAPI_RunCallbacks()
+        time.sleep(0.25)
+        left = [w for w in left if api.SteamAPI_ISteamUGC_GetItemState(ugc, int(w)) & SUBSCRIBED]
+    api.SteamAPI_Shutdown()
+    write_queue(left)
+    done = len(queue) - len(left)
+    print(f"we-unsubscribe: unsubscribed {done}" + (f", {len(left)} still queued" if left else ""))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

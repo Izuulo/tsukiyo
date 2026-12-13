@@ -68,7 +68,7 @@ for d in btop cava environment.d fastfetch fetch ghostty gtk-3.0 gtk-4.0 kitty l
          spicetify xdg-desktop-portal xsettingsd yazi; do link ".config/$d" "$R/config/$d"; done
 for d in matugen Kvantum brave-theme; do link ".config/$d" "$R/themes/$d"; done
 # tools
-for b in theme-mode tm wooting-sync termfx anime-picker finals-launch fleasion-launch palesp-launch; do
+for b in theme-mode tm wooting-sync termfx anime-picker finals-launch fleasion-launch palesp-launch we-unsubscribe; do
   link ".local/bin/$b" "$R/bin/$b"
 done
 
@@ -88,6 +88,8 @@ done
 [ -n "$DRY" ] || systemctl --user daemon-reload 2>/dev/null || true
 # login screen follows Caelestia's wallpaper/scheme (runs login/greeter/sync.sh)
 [ -n "$DRY" ] || systemctl --user is-enabled -q tsukiyo-greeter-sync.path 2>/dev/null || systemctl --user enable --now tsukiyo-greeter-sync.path 2>/dev/null && say "greeter auto-sync on" || true
+# Workshop items deleted while Steam was closed get unsubscribed when it starts (bin/we-unsubscribe)
+[ -n "$DRY" ] || systemctl --user is-enabled -q tsukiyo-we-unsubscribe.path 2>/dev/null || systemctl --user enable --now tsukiyo-we-unsubscribe.path 2>/dev/null && say "Workshop unsubscribe watcher on" || true
 # Notifications belong to Caelestia's NotificationServer. mako ships a D-Bus activation file for
 # org.freedesktop.Notifications, so any notify-send before the shell is up (login, wallfx) spawns mako
 # and it keeps the name for the session. Masking its unit blocks that activation.

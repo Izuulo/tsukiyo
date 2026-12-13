@@ -1,0 +1,12 @@
+# Unsubscribe Workshop items deleted from the wallpaper strip while Steam was closed (bin/we-unsubscribe's
+# queue), as soon as Steam starts. Steam rewrites steam.pid on every start.
+[Unit]
+Description=Flush queued Wallpaper Engine unsubscribes when Steam starts
+
+[Path]
+PathChanged=%h/.steam/steam.pid
+TriggerLimitIntervalSec=60
+TriggerLimitBurst=5
+
+[Install]
+WantedBy=default.target
