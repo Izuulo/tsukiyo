@@ -32,3 +32,10 @@ end
 if string match -q '*"variant": "monochrome"*' < ~/.local/state/caelestia/scheme.json 2>/dev/null
     printf '\e]104\e\\'
 end
+
+# yoake (Noctalia profile, CAELESTIA_KITTY is its own kitty snippet): Noctalia gives kitty its colours through that
+# snippet, so undo all of Caelestia's sequences.txt (foreground, background, cursor, selection, 16-colour palette)
+# and let kitty show the colours from its config. Under tsukiyo this does nothing.
+if string match -q '*/noctalia/kitty.conf' -- "$CAELESTIA_KITTY"
+    printf '\e]110\a\e]111\a\e]112\a\e]117\a\e]119\a\e]104\a'
+end

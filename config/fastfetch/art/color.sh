@@ -28,6 +28,17 @@ if [ "$over" = accent ]; then
     echo "#ffffff"
     exit
 fi
+# yoake (Noctalia profile) also points CAELESTIA_KITTY at a real file, its own kitty snippet
+# (~/.config/noctalia/kitty.conf); kitty's colours there come from Noctalia, which renders them into
+# ~/.local/state/yoake/kitty-colors.conf. Use that foreground, not Caelestia's.
+noct=~/.local/state/yoake/kitty-colors.conf
+if [[ $CAELESTIA_KITTY == */noctalia/kitty.conf ]] && [ -f "$noct" ]; then
+    fg=$(grep -oE '^foreground[[:space:]]+#[0-9a-fA-F]{6}' "$noct" | grep -oE '#[0-9a-fA-F]{6}')
+    if [ -n "$fg" ]; then
+        echo "$fg"
+        exit
+    fi
+fi
 seq=~/.local/state/caelestia/sequences.txt
 if [ -n "$CAELESTIA_KITTY" ] && [ "$CAELESTIA_KITTY" != /dev/null ] && [ -f "$seq" ]; then
     fg=$(grep -aoE ']10;rgb:[0-9a-fA-F]{2}/[0-9a-fA-F]{2}/[0-9a-fA-F]{2}' "$seq" | head -1)
