@@ -1420,7 +1420,8 @@ def _stop_players(outputs):
                 with open(f"/proc/{pid}/environ", "rb") as f:
                     if ("XDG_RUNTIME_DIR=" + mine).encode() not in f.read().split(b"\0"):
                         continue
-            if os.path.basename(argv[0]) == "skwd-paper" and outputs and len(argv) >= 2 and argv[1] not in outputs:
+            # skwd-paper [OPTIONS] OUTPUT FILE: the output is next to last, not argv[1]
+            if os.path.basename(argv[0]) == "skwd-paper" and outputs and len(argv) >= 3 and argv[-2] not in outputs:
                 continue
             os.kill(int(pid), 15)
         except (OSError, ValueError):
