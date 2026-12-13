@@ -52,6 +52,8 @@ Singleton {
     property var pending: ({}) // changes made before the settings were read: put on top of them when they arrive
     property bool pendingReset: false
     property bool restarting: false
+    property bool noParticles: false // every scene's particles off (skwd-wall's we_render.disableParticles)
+    readonly property string skwdConfigPath: `${Quickshell.env("XDG_CONFIG_HOME") || Quickshell.env("HOME") + "/.config"}/skwd-wall/config.json`
     // a change to the playing scene is waiting out the debounce: the panel already says it restarts
     readonly property bool restartQueued: restartTimer.running && isPlaying
     readonly property var rows: SceneProps.rows(properties, values)
@@ -218,9 +220,15 @@ Singleton {
         }
         restarting = true;
         paused = false;
-        // the screens this scene plays on, each with the sound it has now (so nothing about it changes but the settings)
-        const screens = Object.keys(audio);
-        const first = screens[0];
+        saveProc.command = ["sh", "-c", 'skwd wall set_we_props "$1" >/dev/null && skwd wall set_audio "$2" >/dev/null', "sh", save, JSON.stringify(_audioParams())];
+        saveProc.running = false;
+        saveProc.running = true;
+    }
+
+    // the screens this scene plays on, each with the sound it has now (so a restart changes nothing about it but what
+    // it was restarted for)
+    function _audioParams(): var {
+        const first = Object.keys(audio)[0];
         const params = {
             mute: first ? audio[first].mute : muted
         };
@@ -228,9 +236,28 @@ Singleton {
             params.outputs = [first];
         if (first && audio[first].volume !== undefined)
             params.volume = audio[first].volume;
-        saveProc.command = ["sh", "-c", 'skwd wall set_we_props "$1" >/dev/null && skwd wall set_audio "$2" >/dev/null', "sh", save, JSON.stringify(params)];
-        saveProc.running = false;
-        saveProc.running = true;
+        return params;
+    }
+
+    // particles on or off, for every scene (rain, snow, sparks, scratches: whatever a scene draws as particles).
+    // skwd-wall's we_render.disableParticles, the picker's Settings → Wallpaper Engine → Disable particles; skwd-daemon
+    // passes --disable-particles when it starts a scene, so the playing one restarts.
+    function setNoParticles(on: bool): void {
+        flush();
+        noParticles = on;
+        const restart = isPlaying && weId !== "";
+        if (restart) {
+            restarting = true;
+            paused = false;
+        }
+        // written in place (the daemon watches the file), then a moment for it to read it before the restart
+        particlesProc.command = ["sh", "-c", `f="$1"; t=$(mktemp) || exit 1
+jq --argjson v "$2" '.we_render.disableParticles = $v' "$f" > "$t" && cat "$t" > "$f"; s=$?; rm -f "$t"
+[ $s -eq 0 ] && [ -n "$3" ] || exit $s
+sleep 0.5
+skwd wall set_audio "$3" >/dev/null`, "sh", skwdConfigPath, on ? "true" : "false", restart ? JSON.stringify(_audioParams()) : ""];
+        particlesProc.running = false;
+        particlesProc.running = true;
     }
 
     // `qs -c caelestia ipc call scene <fn>`: keybinds for pausing, or the panel straight away
@@ -261,6 +288,15 @@ Singleton {
                 return;
             const v = value === "true" ? true : value === "false" ? false : value !== "" && isFinite(+value) ? +value : value;
             root.set(name, v);
+        }
+
+        // every scene's particles: `particles off`, `particles on` or `particles toggle`; restarts the playing scene
+        function particles(state: string): void {
+            if (root.target) {
+                root.flush();
+                root.target = null;
+            }
+            root.setNoParticles(state === "toggle" ? !root.noParticles : state === "off");
         }
 
         // the scene's settings as name = value, one a line
@@ -327,6 +363,30 @@ Singleton {
         id: saveProc
 
         onExited: root.restarting = false
+    }
+
+    Process {
+        id: particlesProc
+
+        onExited: {
+            root.restarting = false;
+            skwdConfig.reload(); // back to what's saved, should the write have failed
+        }
+    }
+
+    // skwd-wall's settings: only whether particles are off is read here
+    FileView {
+        id: skwdConfig
+
+        path: root.skwdConfigPath
+        watchChanges: true
+        printErrors: false
+        onFileChanged: reload()
+        onLoaded: {
+            try {
+                root.noParticles = JSON.parse(text()).we_render?.disableParticles === true;
+            } catch (e) {}
+        }
     }
 
     Process {

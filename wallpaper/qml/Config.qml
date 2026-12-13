@@ -310,16 +310,16 @@ QtObject {
     readonly property bool autoRecolorEnabled: _data.effects?.autoRecolor === true
     readonly property string autoRecolorTheme: _data.effects?.autoTheme ?? "Catppuccin"
 
-    readonly property int weRenderFps: _data.weRender?.fps ?? 30
-    readonly property bool weRenderNoFullscreenPause: _data.weRender?.noFullscreenPause !== false
-    readonly property bool weRenderFullscreenPauseOnlyActive: _data.weRender?.fullscreenPauseOnlyActive === true
-    readonly property bool weRenderNoautomute: _data.weRender?.noautomute !== false
-    readonly property bool weRenderNoAudioProcessing: _data.weRender?.noAudioProcessing === true
-    readonly property bool weRenderDisableParticles: _data.weRender?.disableParticles === true
-    readonly property bool weRenderDisableMouse: _data.weRender?.disableMouse === true
-    readonly property bool weRenderDisableParallax: _data.weRender?.disableParallax === true
-    readonly property string weRenderScaling: _data.weRender?.scaling ?? "fill"
-    readonly property string weRenderClamp: _data.weRender?.clamp ?? "border"
+    readonly property int weRenderFps: _data.we_render?.fps ?? 30
+    readonly property bool weRenderNoFullscreenPause: _data.we_render?.noFullscreenPause !== false
+    readonly property bool weRenderFullscreenPauseOnlyActive: _data.we_render?.fullscreenPauseOnlyActive === true
+    readonly property bool weRenderNoautomute: _data.we_render?.noautomute !== false
+    readonly property bool weRenderNoAudioProcessing: _data.we_render?.noAudioProcessing === true
+    readonly property bool weRenderDisableParticles: _data.we_render?.disableParticles === true
+    readonly property bool weRenderDisableMouse: _data.we_render?.disableMouse === true
+    readonly property bool weRenderDisableParallax: _data.we_render?.disableParallax === true
+    readonly property string weRenderScaling: _data.we_render?.scaling ?? "fill"
+    readonly property string weRenderClamp: _data.we_render?.clamp ?? "border"
 
     readonly property var postProcessing: _data.postProcessing ?? []
     readonly property bool postProcessOnRestore: _data.postProcessOnRestore === true

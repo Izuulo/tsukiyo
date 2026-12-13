@@ -210,6 +210,15 @@ Item {
                     onClicked: WallScene.reset()
                 }
 
+                // for every scene, not just this one (rain, snow, scratches drawn as particles)
+                FilterChip {
+                    visible: !!WallScene.weId
+                    on: !WallScene.noParticles
+                    icon: "grain"
+                    label: WallScene.noParticles ? Tr.tr("No particles") : Tr.tr("Particles")
+                    onClicked: WallScene.setNoParticles(!WallScene.noParticles)
+                }
+
                 StyledSlider {
                     anchors.verticalCenter: parent.verticalCenter
                     visible: WallScene.isPlaying && !WallScene.muted

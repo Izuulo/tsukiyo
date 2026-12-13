@@ -22,7 +22,7 @@ Flow {
             description: "Maximum frames per second. Lower values reduce CPU/GPU load."
             value: Config.weRenderFps
             min: 1; max: 240
-            onCommit: function(v) { if (root.saveConfigKey) root.saveConfigKey("weRender.fps", v) }
+            onCommit: function(v) { if (root.saveConfigKey) root.saveConfigKey("we_render.fps", v) }
         }
 
         RowDropdown {
@@ -36,7 +36,7 @@ Flow {
                 { mode: "fit",     label: "Fit" },
                 { mode: "stretch", label: "Stretch" }
             ]
-            onSelect: function(v) { if (root.saveConfigKey) root.saveConfigKey("weRender.scaling", v) }
+            onSelect: function(v) { if (root.saveConfigKey) root.saveConfigKey("we_render.scaling", v) }
         }
 
         RowDropdown {
@@ -49,7 +49,7 @@ Flow {
                 { mode: "repeat", label: "Repeat" },
                 { mode: "mirror", label: "Mirror" }
             ]
-            onSelect: function(v) { if (root.saveConfigKey) root.saveConfigKey("weRender.clamp", v) }
+            onSelect: function(v) { if (root.saveConfigKey) root.saveConfigKey("we_render.clamp", v) }
         }
     }
 
@@ -63,7 +63,7 @@ Flow {
             title: "Don't pause on fullscreen"
             description: "Keep the wallpaper running even when another window is fullscreen."
             checked: Config.weRenderNoFullscreenPause
-            onToggle: function(v) { if (root.saveConfigKey) root.saveConfigKey("weRender.noFullscreenPause", v) }
+            onToggle: function(v) { if (root.saveConfigKey) root.saveConfigKey("we_render.noFullscreenPause", v) }
         }
 
         RowToggle {
@@ -71,7 +71,7 @@ Flow {
             title: "Only pause when fullscreen is active"
             description: "Wayland only. Pause only when a fullscreen window is the active one (not just present). Ignored if 'Don't pause on fullscreen' is on."
             checked: Config.weRenderFullscreenPauseOnlyActive
-            onToggle: function(v) { if (root.saveConfigKey) root.saveConfigKey("weRender.fullscreenPauseOnlyActive", v) }
+            onToggle: function(v) { if (root.saveConfigKey) root.saveConfigKey("we_render.fullscreenPauseOnlyActive", v) }
         }
     }
 
@@ -85,7 +85,7 @@ Flow {
             title: "Disable auto-mute"
             description: "Don't auto-mute the wallpaper when another app plays audio."
             checked: Config.weRenderNoautomute
-            onToggle: function(v) { if (root.saveConfigKey) root.saveConfigKey("weRender.noautomute", v) }
+            onToggle: function(v) { if (root.saveConfigKey) root.saveConfigKey("we_render.noautomute", v) }
         }
 
         RowToggle {
@@ -93,7 +93,7 @@ Flow {
             title: "Disable audio processing"
             description: "Skip processing audio for audio-reactive wallpapers."
             checked: Config.weRenderNoAudioProcessing
-            onToggle: function(v) { if (root.saveConfigKey) root.saveConfigKey("weRender.noAudioProcessing", v) }
+            onToggle: function(v) { if (root.saveConfigKey) root.saveConfigKey("we_render.noAudioProcessing", v) }
         }
     }
 
@@ -107,7 +107,7 @@ Flow {
             title: "Disable particles"
             description: "Skip particle effects on scenes that use them."
             checked: Config.weRenderDisableParticles
-            onToggle: function(v) { if (root.saveConfigKey) root.saveConfigKey("weRender.disableParticles", v) }
+            onToggle: function(v) { if (root.saveConfigKey) root.saveConfigKey("we_render.disableParticles", v) }
         }
 
         RowToggle {
@@ -115,7 +115,7 @@ Flow {
             title: "Disable mouse interaction"
             description: "Scenes can't react to mouse position when on."
             checked: Config.weRenderDisableMouse
-            onToggle: function(v) { if (root.saveConfigKey) root.saveConfigKey("weRender.disableMouse", v) }
+            onToggle: function(v) { if (root.saveConfigKey) root.saveConfigKey("we_render.disableMouse", v) }
         }
 
         RowToggle {
@@ -123,7 +123,7 @@ Flow {
             title: "Disable parallax"
             description: "Skip parallax depth effect on supporting scenes."
             checked: Config.weRenderDisableParallax
-            onToggle: function(v) { if (root.saveConfigKey) root.saveConfigKey("weRender.disableParallax", v) }
+            onToggle: function(v) { if (root.saveConfigKey) root.saveConfigKey("we_render.disableParallax", v) }
         }
     }
 }
