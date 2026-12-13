@@ -32,6 +32,10 @@ Searcher {
     property bool video: false
     property var videoWhat: null // {type: "video", path} / {type: "we", we_id}: what skwd plays (WallVideoSync)
     property bool videoKnown: false // the flag has been read
+    // Izuulo/caelestia: the player behind `video` isn't running (crashed on load, killed). Not saved: the video stays
+    // chosen and is tried again next start; meanwhile Background draws the picture (its first frame / Workshop preview)
+    // instead of leaving the screen bare. Kept by WallVideoSync.
+    property bool playerDead: false
     readonly property string videoFlagPath: `${Paths.state}/wallpaper/video`
 
     // Izuulo/caelestia: wallfx (shell/wallpicker/wallfx) puts the subject in view on each screen: the part of the picture
@@ -78,12 +82,14 @@ Searcher {
             Quickshell.execDetached(["caelestia", "wallpaper", "-f", frame, ...smartArg]);
         }
         video = true;
+        playerDead = false;
         videoWhat = what?.type ? what : null;
         videoFlag.setText(JSON.stringify(videoWhat ?? {}) + "\n");
     }
 
     function videoOff(): void {
         video = false;
+        playerDead = false;
         videoWhat = null;
         videoFlag.setText("");
     }
