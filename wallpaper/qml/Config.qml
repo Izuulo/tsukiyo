@@ -81,7 +81,24 @@ QtObject {
     readonly property string mainMonitor: _data.monitor ?? ""
 
     // Minimal picker UI (fork). See docs/superpowers/specs/2026-12-04-minimal-ui-design.md
-    readonly property var minimalUi: MinimalLogic.normalizeConfig(_data)
+    readonly property var minimalUi: {
+        var m = MinimalLogic.normalizeConfig(_data)
+        // yoake: its colours file replaces the accent while that desktop's Hyprland runs (see _yoakeMarker)
+        if (_yoakeColors) { m.accent = "matugen"; m.colorsFile = _yoakeColors }
+        return m
+    }
+    // yoake (the Noctalia desktop) writes $XDG_RUNTIME_DIR/hypr/<its Hyprland instance>/skwd-colors, naming a file
+    // with Noctalia's palette in matugen's colour names. Only this Hyprland instance's folder is read, so a tsukiyo
+    // session (another instance) never sees it and keeps minimalUi.accent from config.json.
+    property string _yoakeColors: ""
+    property var _yoakeMarker: FileView {
+        path: (Quickshell.env("XDG_RUNTIME_DIR") || "/tmp") + "/hypr/"
+            + (Quickshell.env("HYPRLAND_INSTANCE_SIGNATURE") || "none") + "/skwd-colors"
+        watchChanges: true
+        onFileChanged: reload()
+        onLoaded: config._yoakeColors = text().trim()
+        onLoadFailed: config._yoakeColors = ""
+    }
     readonly property string selectorUi: Quickshell.env("SKWD_SELECTOR_UI") === "minimal" ? "minimal"
         : Quickshell.env("SKWD_SELECTOR_UI") === "classic" ? "classic" : minimalUi.selectorUi
     function resolvePath(path) { return _resolve(path) }
