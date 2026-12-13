@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # termfx: terminal animations. `termfx` = pick from a menu, `termfx <name>` = run one, `termfx random`.
-# Quit any of them with q (or Ctrl+C).
+# Quit any of them with q (or Ctrl+C); the gotermfx ones stop on any key.
 set -u
 
 declare -A FX=(
@@ -8,35 +8,75 @@ declare -A FX=(
   [bonsai]="cbonsai -S -w 3 -L 48 -M 6 -c '&,*,@'"
   [aquarium]="asciiquarium"
   [stars]="astroterm -u -c -C -b -g -s 200 -q"
-  [clock]="tty-clock -c -s -b -C 7"
+  [clock]="themed_clock"
   [nyan]="nyancat"
   [pokemon]="pokemon-colorscripts -r"
+  [matrix]="cmatrix -b -u 4"
+  [train]="sl -e -a"
+  [hacker]="genact"
+  [fireworks]="gotermfx Fireworks"
+  [hyperspace]="gotermfx Hyperspace"
+  [gomatrix]="gotermfx Matrix"
+  [rain]="gotermfx Rain"
+  [snow]="gotermfx Snow"
+  [starfield]="gotermfx Starfield"
+  [warghost]="gotermfx WarGHOST"
+  [decrypt]="gotermfx WikiDecrypt"
 )
 DESC=(
-  "pipes     pipes growing across the screen"
-  "bonsai    a bonsai tree grows, then another"
-  "aquarium  fish, sharks and a whale"
-  "stars     live star map with constellations (sped up)"
-  "clock     big centred clock"
-  "nyan      nyan cat"
-  "pokemon   a random Pokemon sprite"
+  "pipes       pipes growing across the screen"
+  "bonsai      a bonsai tree grows, then another"
+  "aquarium    fish, sharks and a whale"
+  "stars       live star map with constellations (sped up)"
+  "clock       big centred clock"
+  "nyan        nyan cat"
+  "pokemon     a random Pokemon sprite"
+  "matrix      cmatrix falling green code"
+  "train       a steam train drives past (sl)"
+  "hacker      fake busy hacker output (genact)"
+  "fireworks   fireworks bursting (gotermfx)"
+  "hyperspace  jump to lightspeed (gotermfx)"
+  "gomatrix    gotermfx's take on the matrix"
+  "rain        rainfall (gotermfx)"
+  "snow        snowfall (gotermfx)"
+  "starfield   flying through stars (gotermfx)"
+  "warghost    WarGames-style terminal (gotermfx)"
+  "decrypt     Sneakers-style reveal of a random Wikipedia article (gotermfx, needs internet)"
 )
+
+# tty-clock only knows ANSI colours 0-7, and the terminal's colour 7 is a fixed bluish grey (matugen-colors.conf).
+# Point colour 7 at the Caelestia scheme's primary for the clock's lifetime, then hand the palette entry back.
+themed_clock() {
+  local hex
+  hex=$(grep -oP '"primary":\s*"#?\K[0-9a-fA-F]{6}' ~/.local/state/caelestia/scheme.json 2>/dev/null | head -1)
+  [[ -n $hex ]] || { tty-clock -c -s -b -C 7; return; }
+  # remember the current colour 7 (the terminal answers an OSC 4 query) so it can be put back exactly
+  local old='' saved
+  saved=$(stty -g); stty raw -echo
+  printf '\e]4;7;?\e\\' >/dev/tty
+  IFS= read -r -d $'\\' -t 0.3 old </dev/tty || true
+  stty "$saved"
+  old=$(grep -oP 'rgb:[0-9a-fA-F/]+' <<<"$old")
+  printf '\e]4;7;#%s\e\\' "$hex"
+  tty-clock -c -s -b -C 7
+  if [[ -n $old ]]; then printf '\e]4;7;%s\e\\' "$old"; else printf '\e]104;7\e\\'; fi
+}
 
 run() {
   local name=$1
   if [[ $name == random ]]; then
-    local keys=(pipes bonsai aquarium stars nyan)
+    local keys=(pipes bonsai aquarium stars nyan matrix train fireworks hyperspace gomatrix rain snow starfield)
     name=${keys[RANDOM % ${#keys[@]}]}
   fi
   [[ -n ${FX[$name]:-} ]] || { echo "termfx: unknown '$name' (try: ${!FX[*]} random)" >&2; exit 1; }
-  # pokemon prints once; the rest are full-screen loops
+  # pokemon prints once and train drives past once; the rest are full-screen loops
   eval "${FX[$name]}"
 }
 
 if [[ $# -gt 0 ]]; then
   run "$1"
 else
-  pick=$(printf '%s\n' "${DESC[@]}" "random    surprise me" |
-    fzf --height=14 --layout=reverse --border=rounded --prompt='termfx > ' --no-info) || exit 0
+  pick=$(printf '%s\n' "${DESC[@]}" "random      surprise me" |
+    fzf --height=22 --layout=reverse --border=rounded --prompt='termfx > ' --no-info) || exit 0
   run "${pick%% *}"
 fi
