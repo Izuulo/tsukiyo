@@ -4,7 +4,8 @@
 # state: "" | filter | audio | settings | wallhaven | steam | effects | advanced | menu | flip | views | peek
 #   tests/preview/run.sh shell   -> load the real shell.qml offscreen with selectorUi=minimal and
 #                                  fail on any QML load error (catches missing qmldir entries etc.)
-#   SKWD_PREVIEW_VIEW=grid|coverflow|filmstrip|slices|hex picks the layout, SKWD_PREVIEW_AUTOHIDE=1 hides the rail.
+#   SKWD_PREVIEW_VIEW=<registry id> picks the layout, SKWD_PREVIEW_AUTOHIDE=1 hides the rail,
+#   SKWD_PREVIEW_KEYS=right,right,down presses those navigate() keys first (logged as "PREVIEW key").
 # Uses a throwaway copy of the config (API keys blanked) so nothing real is written.
 DIR="$(cd "$(dirname "$0")" && pwd)"
 STATE="${1:-}"
@@ -57,5 +58,5 @@ for i, l in enumerate(lines):
   if [ -n "$ERRS" ]; then echo "SHELL LOAD FAIL"; echo "$ERRS"; exit 1; fi
   echo "SHELL LOAD OK"; exit 0
 fi
-QT_QPA_PLATFORM=offscreen timeout $(( 40 + ${SKWD_PREVIEW_SHOT_DELAY:-0} / 1000 )) qs -p "$DIR/../../preview-minimal.qml" 2>&1 | sed 's/\x1b\[[0-9;]*m//g' | { [ -n "$SKWD_PREVIEW_LOG" ] && cat || grep -aE "PREVIEW|ERROR|Error|TypeError|ReferenceError|WARN.*qml" | head -40; }
+QT_QPA_PLATFORM=offscreen timeout $(( 40 + ${SKWD_PREVIEW_SHOT_DELAY:-0} / 1000 )) qs --allow-duplicate -p "$DIR/../../preview-minimal.qml" 2>&1 | sed 's/\x1b\[[0-9;]*m//g' | { [ -n "$SKWD_PREVIEW_LOG" ] && cat || grep -aE "PREVIEW|ERROR|Error|TypeError|ReferenceError|WARN.*qml" | head -40; }
 echo "$OUT"

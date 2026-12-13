@@ -34,6 +34,8 @@ function _keys(v, dflt) {
 //   params   tunable options the switcher shows for this view, saved in
 //            minimalUi.viewOptions.<id>.<key>:
 //              { key, label, type: "number"|"bool"|"choice", def, from, to, step, choices: [[value, label], ...] }
+//   zoom     { key, dir }: the number param ctrl + wheel / ctrl +/- steps (dir -1: a bigger value
+//            makes cards smaller, e.g. columns)
 //   external true: not a QML view, the switcher hands off (only "caelestia": back to the shell's strip)
 var VIEW_REGISTRY = [
   { id: "caelestia", label: "Caelestia", group: "Strip", external: true,
@@ -51,15 +53,36 @@ var VIEW_REGISTRY = [
       { key: "cards", label: "Cards on the ring", type: "number", def: 15, from: 7, to: 25, step: 2 },
       { key: "fold", label: "Fold", type: "number", def: 0.7, from: 0.2, to: 1, step: 0.05 }
     ] },
+  { id: "cinema", label: "Cinema", file: "CinemaView.qml", group: "Strip", zoom: { key: "strip", dir: 1 },
+    desc: "The selected wallpaper big, a filmstrip underneath",
+    params: [{ key: "strip", label: "Strip size", type: "number", def: 110, from: 70, to: 180, step: 10 }] },
+  { id: "river", label: "River", file: "RiverView.qml", group: "Strip", options: { flow: "horizontal" }, zoom: { key: "size", dir: 1 },
+    desc: "A row of cards bobbing gently, the selected one swells",
+    params: [{ key: "size", label: "Card size", type: "number", def: 240, from: 120, to: 420, step: 20 }] },
+  { id: "riverv", label: "Vertical river", file: "RiverView.qml", group: "Strip", options: { flow: "vertical" }, zoom: { key: "size", dir: 1 },
+    desc: "The river turned on its side: one column flowing down",
+    params: [{ key: "size", label: "Card size", type: "number", def: 200, from: 120, to: 360, step: 20 }] },
+  { id: "wave", label: "Wave", file: "RiverView.qml", group: "Strip", options: { flow: "wave" }, zoom: { key: "size", dir: 1 },
+    desc: "Cards riding a slow travelling wave",
+    params: [
+      { key: "size", label: "Card size", type: "number", def: 220, from: 120, to: 380, step: 20 },
+      { key: "amplitude", label: "Wave height", type: "number", def: 0.5, from: 0.1, to: 1, step: 0.05 }
+    ] },
+  { id: "sandy", label: "Sandy", file: "SandyView.qml", group: "Strip", zoom: { key: "slices", dir: -1 },
+    desc: "Slices that crumble into sand as you move on",
+    params: [
+      { key: "slices", label: "Slices", type: "number", def: 9, from: 5, to: 15, step: 2 },
+      { key: "grain", label: "Grain", type: "number", def: 1, from: 0.4, to: 2.5, step: 0.1 }
+    ] },
 
   { id: "depth", label: "Depth", file: "DepthView.qml", group: "Cards",
-    desc: "A stack of cards receding into the distance",
+    desc: "A stack of cards receding into the distance", zoom: { key: "cards", dir: -1 },
     params: [
       { key: "cards", label: "Cards in the stack", type: "number", def: 9, from: 3, to: 15, step: 1 },
       { key: "spread", label: "Spread", type: "number", def: 1, from: 0.4, to: 2, step: 0.1 }
     ] },
   { id: "hand", label: "Hand", file: "HandView.qml", group: "Cards",
-    desc: "A fanned hand of cards; the selected one lifts out",
+    desc: "A fanned hand of cards; the selected one lifts out", zoom: { key: "cards", dir: -1 },
     params: [
       { key: "cards", label: "Cards in the hand", type: "number", def: 7, from: 3, to: 9, step: 1 },
       { key: "fan", label: "Fan angle", type: "number", def: 40, from: 10, to: 90, step: 5 }
@@ -72,20 +95,26 @@ var VIEW_REGISTRY = [
       { key: "groupBy", label: "Piles by", type: "choice", def: "count",
         choices: [["count", "Count"], ["colour", "Colour"], ["type", "Type"]] }
     ] },
+  { id: "spiral", label: "Spiral", file: "SpiralView.qml", group: "Cards", zoom: { key: "size", dir: 1 },
+    desc: "A galaxy of cards winding in to the selected one",
+    params: [
+      { key: "size", label: "Centre card", type: "number", def: 360, from: 220, to: 520, step: 20 },
+      { key: "turns", label: "Tightness", type: "number", def: 1, from: 0.5, to: 2, step: 0.1 }
+    ] },
 
   { id: "grid", label: "Grid", file: "WallGrid.qml", group: "Walls",
     desc: "A plain scrolling grid" },
   { id: "brick", label: "Brick", file: "WallLayoutView.qml", group: "Walls", options: { layout: "brick" },
-    desc: "Rows shifted by half a card, like a brick wall",
+    desc: "Rows shifted by half a card, like a brick wall", zoom: { key: "rowHeight", dir: 1 },
     params: [{ key: "rowHeight", label: "Row height", type: "number", def: 170, from: 90, to: 320, step: 10 }] },
   { id: "masonry", label: "Masonry", file: "WallLayoutView.qml", group: "Walls", options: { layout: "masonry" },
-    desc: "Columns of pictures at their own shape",
+    desc: "Columns of pictures at their own shape", zoom: { key: "columns", dir: -1 },
     params: [{ key: "columns", label: "Columns", type: "number", def: 5, from: 2, to: 9, step: 1 }] },
   { id: "justified", label: "Justified", file: "WallLayoutView.qml", group: "Walls", options: { layout: "justified" },
-    desc: "Rows that fill the width, each picture at its own shape",
+    desc: "Rows that fill the width, each picture at its own shape", zoom: { key: "rowHeight", dir: 1 },
     params: [{ key: "rowHeight", label: "Row height", type: "number", def: 170, from: 90, to: 320, step: 10 }] },
   { id: "cylinder", label: "Cylinder", file: "WallLayoutView.qml", group: "Walls", options: { layout: "cylinder" },
-    desc: "The wall wrapped round a drum that turns as you browse",
+    desc: "The wall wrapped round a drum that turns as you browse", zoom: { key: "rows", dir: -1 },
     params: [
       { key: "rows", label: "Rows", type: "number", def: 3, from: 1, to: 5, step: 1 },
       { key: "curve", label: "Curve", type: "number", def: 1, from: 0.3, to: 1.6, step: 0.1 }
@@ -94,7 +123,23 @@ var VIEW_REGISTRY = [
   { id: "hex", label: "Hex", file: "HexView.qml", group: "Honeycomb",
     desc: "A honeycomb, flat or bent",
     params: [{ key: "curve", label: "Shape", type: "choice", def: "flat",
-               choices: [["flat", "Flat"], ["bow", "Bow"], ["wave", "Wave"], ["s", "S"], ["cylinder", "Cylinder"]] }] }
+               choices: [["flat", "Flat"], ["bow", "Bow"], ["wave", "Wave"], ["s", "S"], ["cylinder", "Cylinder"]] }] },
+
+  { id: "folders", label: "Folders", file: "FoldersView.qml", group: "Library", zoom: { key: "columns", dir: -1 },
+    desc: "A sidebar of folders and collections beside a grid",
+    params: [{ key: "columns", label: "Columns", type: "number", def: 4, from: 2, to: 8, step: 1 }] },
+  { id: "shelves", label: "Shelves", file: "ShelvesView.qml", group: "Library", zoom: { key: "size", dir: 1 },
+    desc: "One shelf per collection: recent, most used, favourites, scenes, colours",
+    params: [{ key: "size", label: "Card size", type: "number", def: 170, from: 110, to: 280, step: 10 }] },
+  { id: "timeline", label: "Timeline", file: "TimelineView.qml", group: "Library", zoom: { key: "size", dir: 1 },
+    desc: "Your library by date added, month by month",
+    params: [
+      { key: "size", label: "Card size", type: "number", def: 150, from: 100, to: 260, step: 10 },
+      { key: "bucket", label: "Group by", type: "choice", def: "month", choices: [["month", "Month"], ["year", "Year"]] }
+    ] },
+  { id: "spectrum", label: "Spectrum", file: "SpectrumView.qml", group: "Library", zoom: { key: "size", dir: 1 },
+    desc: "A column per colour, red round to violet, then mono",
+    params: [{ key: "size", label: "Card size", type: "number", def: 130, from: 90, to: 220, step: 10 }] }
 ]
 
 // Ready-made combinations of a view and its options (skwd-wall v2's premades). The user's
@@ -106,10 +151,13 @@ var PRESETS = [
   { label: "Gallery wall", view: "justified", options: { rowHeight: 200 } },
   { label: "Card hand fan", view: "hand", options: { cards: 7, fan: 50 } },
   { label: "Depth stack", view: "depth", options: { cards: 9, spread: 1 } },
-  { label: "Drum", view: "cylinder", options: { rows: 3, curve: 1 } }
+  { label: "Drum", view: "cylinder", options: { rows: 3, curve: 1 } },
+  { label: "Big screen", view: "cinema", options: { strip: 110 } },
+  { label: "Rolling sea", view: "wave", options: { size: 220, amplitude: 0.8 } },
+  { label: "Galaxy", view: "spiral", options: { size: 360, turns: 1.4 } }
 ]
 
-var VIEW_GROUPS = ["Strip", "Cards", "Walls", "Honeycomb"]
+var VIEW_GROUPS = ["Strip", "Cards", "Walls", "Honeycomb", "Library"]
 
 function viewEntry(id) {
   for (var i = 0; i < VIEW_REGISTRY.length; i++) if (VIEW_REGISTRY[i].id === id) return VIEW_REGISTRY[i]
@@ -180,6 +228,8 @@ function normalizeConfig(data) {
     // hide all windows while open (Hyprland: switch to empty workspaces; elsewhere: cover the screens)
     // the search / filter dock on the bottom edge hides until / or the cursor reaches the edge
     dockAutoHide: _bool(m.dockAutoHide, true),
+    // applying a wallpaper sends a ripple out from the card you picked
+    rippleApply: _bool(m.rippleApply, true),
     hideWindows: _bool(m.hideWindows, _bool(m.coverOtherMonitors, true)),
     previewOnSelect: _bool(m.previewOnSelect, true),
     // after applying, keep the windows hidden until the wallfx transition has played
@@ -301,4 +351,19 @@ function railItems(rail) {
   out.push({ id: "spacer", icon: "", label: "", kind: "spacer" })
   out.push({ id: "settings", icon: "\u{f0493}", label: "Settings", kind: "sheet" })
   return out
+}
+
+// ctrl + wheel / ctrl +/-: the next value of the view's zoom param (VIEW_REGISTRY zoom), or
+// null when the view has none or it is already at the end. dir +1 = bigger cards.
+function zoomStep(id, saved, dir) {
+  var e = viewEntry(id)
+  if (!e || !e.zoom) return null
+  var p = null
+  for (var i = 0; i < (e.params || []).length; i++) if (e.params[i].key === e.zoom.key) p = e.params[i]
+  if (!p || p.type !== "number") return null
+  var cur = viewOptions(id, saved)[p.key]
+  var st = p.step || 1
+  var v = Math.max(p.from, Math.min(p.to, cur + dir * e.zoom.dir * st))
+  v = Number(v.toFixed(4))
+  return v === cur ? null : { key: p.key, value: v, label: p.label }
 }

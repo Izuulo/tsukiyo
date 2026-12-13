@@ -10,6 +10,8 @@ Flickable {
   property var service
   readonly property bool searchFocused: search.activeFocus
   signal escapePressed()
+  signal navKey(string key)
+  signal applyRequested(bool pickMonitors)
 
   function focusSearch() { search.forceActiveFocus() }
 
@@ -77,7 +79,20 @@ Flickable {
           if (text !== "") { text = ""; if (fp.service) fp.service.nameQuery = ""; e.accepted = true }
           else { fp.escapePressed(); e.accepted = false }
         }
-        Keys.onReturnPressed: function(e) { fp.escapePressed(); e.accepted = true }
+        // Browsing while typing: arrows and page keys move the selection in the view and the
+        // field keeps the keyboard, so you can type, look, refine. shift + ←/→ still moves
+        // the text cursor. ↵ applies the selected wallpaper, Tab hands the keyboard back.
+        Keys.onPressed: function(e) {
+          const shift = e.modifiers & Qt.ShiftModifier
+          const k = e.key === Qt.Key_Up ? "up" : e.key === Qt.Key_Down ? "down"
+            : e.key === Qt.Key_PageUp ? "pageup" : e.key === Qt.Key_PageDown ? "pagedown"
+            : (e.key === Qt.Key_Left && !shift) ? "left" : (e.key === Qt.Key_Right && !shift) ? "right" : ""
+          if (k !== "") { fp.navKey(k); e.accepted = true; return }
+          if (e.key === Qt.Key_Return || e.key === Qt.Key_Enter) {
+            fp.applyRequested(!!(e.modifiers & Qt.ControlModifier)); e.accepted = true; return
+          }
+          if (e.key === Qt.Key_Tab || e.key === Qt.Key_Backtab) { fp.escapePressed(); e.accepted = true; return }
+        }
         Text {
           visible: !search.text && !search.activeFocus
           anchors.verticalCenter: parent.verticalCenter

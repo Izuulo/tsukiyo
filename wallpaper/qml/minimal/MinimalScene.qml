@@ -95,6 +95,7 @@ FocusScope {
     var now = Date.now()
     if (now - _lastApplyMs < 1500) { console.log("[APPLY] ignored: another apply started " + (now - _lastApplyMs) + " ms ago"); return }
     _lastApplyMs = now
+    if (cfg.rippleApply !== false) rippleFromSelection()
     if (it.type === "we") service.applyWE(it.weId, outputs, audioMap, volumeMap, it.thumb || "")
     else if (it.type === "video") service.applyVideo(it.path, outputs, audioMap, volumeMap)
     else service.applyStatic(it.path, outputs)
@@ -190,6 +191,25 @@ FocusScope {
     if (L.VIEWS.indexOf(id) < 0) return
     if (id !== cfg.view) Config.saveKey("minimalUi.view", id)
   }
+  // ctrl + wheel / ctrl +/-: bigger or smaller cards (the view's zoom param; grid: columns)
+  function zoomView(dir) {
+    const id = cfg.view
+    if (id === "grid") {
+      const c = Math.max(2, Math.min(10, cfg.grid.columns - dir))
+      if (c !== cfg.grid.columns) { Config.saveKey("minimalUi.grid.columns", c); toast(c + " columns") }
+      return
+    }
+    const z = L.zoomStep(id, (cfg.viewOptions || {})[id], dir)
+    if (!z) { toast(L.viewEntry(id) && L.viewEntry(id).zoom ? (dir > 0 ? "Biggest" : "Smallest") : "This view has no size to change"); return }
+    const all = JSON.parse(JSON.stringify(cfg.viewOptions || {}))
+    const mine = all[id] || {}
+    mine[z.key] = z.value
+    all[id] = mine
+    Config.saveKey("minimalUi.viewOptions", all)
+    toast(z.label + " " + z.value)
+  }
+  // ? : every key, in one card
+  property bool help: false
   function cycleView(step) {
     const id = L.nextView(cfg.view, step)
     Config.saveKey("minimalUi.view", id)
@@ -206,6 +226,7 @@ FocusScope {
   }
 
   function closeTop() {
+    if (help) { help = false; return true }
     if (peek) { peek = false; return true }
     if (picker.visible) { picker._cancel(); return true }
     if (flip.open) { flip.hide(); scene.forceActiveFocus(); return true }
@@ -231,6 +252,12 @@ FocusScope {
     target: scene.service
     function onModelUpdated() {
       if (!scene._initialDone) { scene._initialDone = true; scene.selectInitial(); return }
+      // typing a search: the top match is selected, so ↵ right away applies it
+      if (scene.searching && scene.view && scene.model && scene.model.count > 0 && scene.service.nameQuery !== "") {
+        scene.view.currentIndex = 0
+        scene.view.positionAt(0)
+        return
+      }
       // keep the same wallpaper selected when files are added or removed (e.g. a Wallhaven
       // save), instead of keeping the index and letting the preview jump to a neighbour
       var keep = scene.previewItem
@@ -310,6 +337,7 @@ FocusScope {
     case Qt.Key_K: if (!ctrl) k = "up"; break
     case Qt.Key_J: if (!ctrl) k = "down"; break
     }
+    if (help) { help = false; e.accepted = true; return }
     if (peek) {
       if (e.key === Qt.Key_Return || e.key === Qt.Key_Enter) { if (view) applyItem(plain(view.currentItem), !!ctrl, "peek") }
       peek = false
@@ -319,6 +347,17 @@ FocusScope {
     if (sheet !== "" || picker.visible || flip.open) {
       if (e.key === Qt.Key_Escape || (flip.open && !picker.visible && e.key === Qt.Key_I)) { closeTop(); e.accepted = true }
       return
+    }
+    // the view goes first (e.g. Folders' sidebar takes ↵ and esc while it has the keyboard)
+    if (view && view.handleKey(e)) { e.accepted = true; return }
+    if (e.key === Qt.Key_Question || e.key === Qt.Key_F1) { help = true; e.accepted = true; return }
+    if (ctrl && (e.key === Qt.Key_Plus || e.key === Qt.Key_Equal)) { zoomView(1); e.accepted = true; return }
+    if (ctrl && e.key === Qt.Key_Minus) { zoomView(-1); e.accepted = true; return }
+    // rail tools from the keyboard
+    if (!ctrl) {
+      const tool = e.key === Qt.Key_F ? "filter" : e.key === Qt.Key_W ? "wallhaven" : e.key === Qt.Key_S ? "steam"
+        : e.key === Qt.Key_E ? "effects" : e.key === Qt.Key_A ? "audio" : e.key === Qt.Key_Comma ? "settings" : ""
+      if (tool !== "") { trigger(tool); e.accepted = true; return }
     }
     if (e.key === Qt.Key_Tab || e.key === Qt.Key_Backtab) {
       cycleView((e.key === Qt.Key_Backtab || (e.modifiers & Qt.ShiftModifier)) ? -1 : 1)
@@ -354,6 +393,11 @@ FocusScope {
       e.accepted = true
     }
   }
+
+  // ── browsing from a search field (dock or Library panel): the field keeps the keyboard ──
+  readonly property bool searching: filterBody.searchFocused || filterBar.searchFocused
+  function searchNav(k) { if (view) { view.keyboardNav = true; view.navigate(k) } }
+  function searchApply(pick) { if (view && view.currentItem) applyItem(plain(view.currentItem), pick, "search") }
 
   // ── layers ──
   Backdrop {
@@ -444,6 +488,8 @@ FocusScope {
       colors: scene.colors
       service: scene.service
       onEscapePressed: scene.forceActiveFocus()
+      onNavKey: function(k) { scene.searchNav(k) }
+      onApplyRequested: function(pick) { scene.searchApply(pick) }
     }
   }
   Slot {
@@ -536,6 +582,22 @@ FocusScope {
       }
     }
   }
+  // ctrl + wheel over the view: card size. Takes only ctrl-wheel; plain wheel, hover and
+  // clicks go through to the view.
+  Item {
+    z: 3
+    anchors.fill: viewLoader
+    enabled: !scene.modal
+    WheelHandler {
+      acceptedModifiers: Qt.ControlModifier
+      property real _acc: 0
+      onWheel: function(ev) {
+        _acc += ev.angleDelta.y / 120
+        while (_acc >= 1) { _acc -= 1; scene.zoomView(1) }
+        while (_acc <= -1) { _acc += 1; scene.zoomView(-1) }
+      }
+    }
+  }
   Connections {
     target: scene.view
     function onCurrentIndexChanged() {
@@ -625,6 +687,8 @@ FocusScope {
         width: implicitWidth
         height: implicitHeight
         onSearchDone: { scene.forceActiveFocus(); scene.peekDock(900) }
+        onNavKey: function(k) { scene.searchNav(k) }
+        onApplyRequested: function(pick) { scene.searchApply(pick) }
       }
 
       // colour of every wallpaper in list order; click / drag jumps (any view)
@@ -652,7 +716,7 @@ FocusScope {
           + (WallpaperAnalysisService.running && WallpaperAnalysisService.total > 0
              ? "tagging " + WallpaperAnalysisService.progress + "/" + WallpaperAnalysisService.total + "   ·   " : "")
           + (scene.view && scene.view.navHint ? scene.view.navHint + "   ·   " : "")
-          + "↵ apply   ·   / search   ·   v views   ·   tab next view   ·   p peek   ·   c caelestia   ·   esc close"
+          + "↵ apply   ·   / search   ·   v views   ·   tab next view   ·   ctrl ± size   ·   ? all keys   ·   esc close"
         font.family: scene.colors ? scene.colors.font : "monospace"
         font.pixelSize: 11
         color: scene.colors ? scene.colors.alpha(scene.colors.surfaceText, 0.5) : "#888"
@@ -865,6 +929,125 @@ FocusScope {
       Config.saveKey("matugen.mode", mode)
       Config.saveKey("matugen.colorIndex", colorIndex)
       DaemonClient.retheme(scheme, mode, colorIndex)
+    }
+  }
+
+  // ── ripple: applying sends rings out from the card you picked (minimalUi.rippleApply) ──
+  function rippleFromSelection() {
+    let cx = width / 2, cy = height / 2
+    const r = view && view.currentIndex >= 0 ? view.cardRect(view.currentIndex) : null
+    if (r) {
+      const p = view.mapToItem(scene, r.x + r.width / 2, r.y + r.height / 2)
+      cx = p.x; cy = p.y
+    }
+    ripple.cx = cx; ripple.cy = cy
+    ripple.reach = Math.max(Math.hypot(cx, cy), Math.hypot(width - cx, cy), Math.hypot(cx, height - cy), Math.hypot(width - cx, height - cy))
+    rippleAnim.restart()
+  }
+  Item {
+    id: ripple
+    anchors.fill: parent
+    z: 45
+    visible: rippleAnim.running
+    property real cx: 0
+    property real cy: 0
+    property real reach: 1000
+    property real t: 0
+    NumberAnimation { id: rippleAnim; target: ripple; property: "t"; from: 0; to: 1; duration: 900; easing.type: Easing.Linear }
+    // a soft disc of light, then three rings, each a little behind the one before
+    Rectangle {
+      readonly property real k: 1 - Math.pow(1 - Math.min(1, ripple.t * 1.6), 3)
+      width: ripple.reach * 2 * k; height: width; radius: width / 2
+      x: ripple.cx - width / 2; y: ripple.cy - height / 2
+      color: scene.colors ? scene.colors.alpha(scene.colors.primary, 0.16 * (1 - ripple.t)) : "#20ffffff"
+    }
+    Repeater {
+      model: 3
+      Rectangle {
+        required property int index
+        readonly property real u: Math.max(0, Math.min(1, (ripple.t - index * 0.14) / 0.72))
+        readonly property real k: 1 - Math.pow(1 - u, 3)
+        visible: u > 0 && u < 1
+        width: Math.max(1, ripple.reach * 2 * k); height: width; radius: width / 2
+        x: ripple.cx - width / 2; y: ripple.cy - height / 2
+        color: "transparent"
+        border.width: Math.max(1, 6 * (1 - u))
+        border.color: scene.colors ? scene.colors.alpha(scene.colors.primary, 0.85 * (1 - u)) : "#c0ffffff"
+      }
+    }
+  }
+
+  // ── ? : every key ──
+  Item {
+    id: helpLayer
+    anchors.fill: parent
+    z: 48
+    visible: opacity > 0.01
+    opacity: scene.help ? 1 : 0
+    Behavior on opacity { NumberAnimation { duration: 160 } }
+    Rectangle { anchors.fill: parent; color: Qt.rgba(0, 0, 0, 0.5) }
+    MouseArea { anchors.fill: parent; enabled: scene.help; acceptedButtons: Qt.AllButtons; onClicked: scene.help = false; onWheel: function(w) { w.accepted = true } }
+    readonly property var groups: [
+      ["Browse", [["← → ↑ ↓  /  h j k l", "move"], ["PgUp PgDn", "jump a screenful"], ["Home End", "first / last"],
+                  ["↵  /  space", "apply"], ["ctrl ↵", "apply on chosen monitors"], ["p", "peek full screen"],
+                  ["i  /  menu", "turn the card over"]]],
+      ["Search", [["/  /  ctrl F", "search names and tags"], ["arrows (while typing)", "keep browsing"],
+                  ["↵ (while typing)", "apply the selection"], ["tab  /  esc", "leave the field"], ["ctrl X", "clear all filters"]]],
+      ["Views", [["v", "views menu"], ["tab  /  shift tab", "next / previous view"], ["ctrl +  ctrl −", "bigger / smaller cards"],
+                 ["ctrl wheel", "bigger / smaller cards"], ["c", "back to the Caelestia strip"]]],
+      ["Tools", [["f", "library filters"], ["w", "Wallhaven"], ["s", "Steam Workshop"], ["e", "effects"],
+                 ["a", "audio"], [",", "settings"], ["esc", "close what's open, then the picker"]]]
+    ]
+    Rectangle {
+      anchors.centerIn: parent
+      width: helpGrid.implicitWidth + 64
+      height: helpGrid.implicitHeight + 64
+      radius: 18
+      color: scene.colors ? scene.colors.alpha(scene.colors.surfaceContainer, 0.96) : "#f0201f21"
+      border.width: 1
+      border.color: scene.colors ? scene.colors.alpha(scene.colors.outline, 0.25) : "#40777777"
+      Grid {
+        id: helpGrid
+        anchors.centerIn: parent
+        columns: 2
+        columnSpacing: 56
+        rowSpacing: 28
+        Repeater {
+          model: helpLayer.groups
+          Column {
+            id: hg
+            required property var modelData
+            spacing: 6
+            Text {
+              text: hg.modelData[0].toUpperCase()
+              font.family: scene.colors ? scene.colors.font : "monospace"
+              font.pixelSize: 11; font.letterSpacing: 1.2; font.weight: Font.DemiBold
+              color: scene.colors ? scene.colors.alpha(scene.colors.surfaceText, 0.45) : "#888"
+            }
+            Repeater {
+              model: hg.modelData[1]
+              Row {
+                id: hr
+                required property var modelData
+                spacing: 16
+                Text {
+                  width: 190
+                  text: hr.modelData[0]
+                  font.family: scene.colors ? scene.colors.font : "monospace"
+                  font.pixelSize: 13; font.weight: Font.DemiBold
+                  color: scene.colors ? scene.colors.primary : "#ddd"
+                }
+                Text {
+                  text: hr.modelData[1]
+                  font.family: scene.colors ? scene.colors.font : "monospace"
+                  font.pixelSize: 13
+                  color: scene.colors ? scene.colors.surfaceText : "#ddd"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   }
 

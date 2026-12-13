@@ -57,6 +57,12 @@ Flickable {
         checked: !sb.cfg || sb.cfg.dockAutoHide !== false
         onClicked: sb._set("dockAutoHide", !checked)
       }
+      Chip {
+        colors: sb.colors
+        text: "Ripple from the card on apply"
+        checked: !sb.cfg || sb.cfg.rippleApply !== false
+        onClicked: sb._set("rippleApply", !checked)
+      }
     }
 
     Item { width: 1; height: 2 }
