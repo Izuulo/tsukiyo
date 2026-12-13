@@ -213,12 +213,27 @@ QtObject {
         if (volumeMap) params.outputs_volume = volumeMap
         _clearCoversThen("video", outputs, function() { call("wall.apply", params, callback) })
     }
-    function applyWE(weId, screens, audioMap, volumeMap, callback) {
+    // tsukiyo: under the Caelestia shell a scene must be announced to Caelestia before the daemon plays it, or the
+    // shell's WallVideoSync sees skwd playing something it didn't choose and puts back what Caelestia last showed.
+    // Same IPC wallfx uses for the strip (wallfx caelestia_set: `wallpaper videoOn STILL WHAT`); STILL (a thumbnail)
+    // becomes Caelestia's picture so its colours follow. Without Caelestia the call just fails and the apply goes on.
+    function _tellCaelestiaThen(still, what, fn) {
+        var p = _coverClearer.createObject(client)
+        p.then = fn
+        p.command = ["sh", "-c",
+            'q="$HOME/.config/caelestia/bin/qs"; [ -x "$q" ] || q=qs; '
+            + 'timeout 5 "$q" -c caelestia ipc --any-display call wallpaper videoOn "$1" "$2" >/dev/null 2>&1; true',
+            "sh", still || "", JSON.stringify(what)]
+        p.running = true
+    }
+    function applyWE(weId, screens, audioMap, volumeMap, callback, still) {
         client.lastApplyFx = false
         var params = {type: "we", we_id: weId, screens: screens || []}
         if (audioMap) params.outputs_audio = audioMap
         if (volumeMap) params.outputs_volume = volumeMap
-        _clearCoversThen("we", screens, function() { call("wall.apply", params, callback) })
+        _tellCaelestiaThen(still, {type: "we", we_id: String(weId)}, function() {
+            _clearCoversThen("we", screens, function() { call("wall.apply", params, callback) })
+        })
     }
     function restore(callback) { call("wall.restore", {}, callback) }
     function outputs(callback) { call("wall.outputs", {}, callback) }

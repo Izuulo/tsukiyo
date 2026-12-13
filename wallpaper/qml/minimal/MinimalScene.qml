@@ -1,5 +1,6 @@
 pragma ComponentBehavior: Bound
 import QtQuick
+import Quickshell
 import Quickshell.Io
 import ".."
 import "../services"
@@ -25,9 +26,11 @@ FocusScope {
 
   // what's open: "" | "filter" | "audio" | "settings"
   property string panel: ""
-  // "" | "wallhaven" | "steam" | "effects" | "advanced"
+  // "" | "views" | "wallhaven" | "steam" | "effects" | "advanced"
   property string sheet: ""
   property var previewItem: null
+  // p: the selected wallpaper full screen, the picker hidden, slowly panning (Ken Burns)
+  property bool peek: false
   readonly property var backdropItem: (cfg.previewOnSelect && previewItem) ? previewItem
     : (currentPath ? { type: currentType, path: currentPath, thumb: "" } : null)
   property string toastText: ""
@@ -92,7 +95,7 @@ FocusScope {
     var now = Date.now()
     if (now - _lastApplyMs < 1500) { console.log("[APPLY] ignored: another apply started " + (now - _lastApplyMs) + " ms ago"); return }
     _lastApplyMs = now
-    if (it.type === "we") service.applyWE(it.weId, outputs, audioMap, volumeMap)
+    if (it.type === "we") service.applyWE(it.weId, outputs, audioMap, volumeMap, it.thumb || "")
     else if (it.type === "video") service.applyVideo(it.path, outputs, audioMap, volumeMap)
     else service.applyStatic(it.path, outputs)
   }
@@ -104,7 +107,7 @@ FocusScope {
       panel = (panel === id) ? "" : id
       return
     }
-    if (id === "wallhaven" || id === "steam" || id === "effects") {
+    if (id === "wallhaven" || id === "steam" || id === "effects" || id === "views") {
       panel = ""
       sheet = (sheet === id) ? "" : id
       return
@@ -179,7 +182,31 @@ FocusScope {
     else if (what === "delete") deleteItem(it)
   }
 
+  // ── views (MinimalLogic.js VIEW_REGISTRY) ──
+  function pickView(id) {
+    sheet = ""
+    scene.forceActiveFocus()
+    if (id === "caelestia") { backToCaelestia(); return }
+    if (L.VIEWS.indexOf(id) < 0) return
+    if (id !== cfg.view) Config.saveKey("minimalUi.view", id)
+  }
+  function cycleView(step) {
+    const id = L.nextView(cfg.view, step)
+    Config.saveKey("minimalUi.view", id)
+    toast(L.VIEW_LABELS[id])
+  }
+  // Close, then open the Caelestia shell's wallpaper strip once our window is gone: the shell
+  // brings its frame back when the picker's layer closes and drops any drawer opened before.
+  function backToCaelestia() {
+    if (previewMode) { toast("Preview mode: would open the Caelestia strip"); return }
+    Quickshell.execDetached(["sh", "-c",
+      'for i in $(seq 40); do hyprctl layers -j 2>/dev/null | grep -q \'"namespace": *"skwd-wall-minimal"\' || break; sleep 0.1; done; '
+      + 'sleep 0.15; qs -c caelestia ipc call launcher wallpaper'])
+    closeRequested()
+  }
+
   function closeTop() {
+    if (peek) { peek = false; return true }
     if (picker.visible) { picker._cancel(); return true }
     if (flip.open) { flip.hide(); scene.forceActiveFocus(); return true }
     if (sheet !== "") { sheet = ""; scene.forceActiveFocus(); return true }
@@ -283,10 +310,24 @@ FocusScope {
     case Qt.Key_K: if (!ctrl) k = "up"; break
     case Qt.Key_J: if (!ctrl) k = "down"; break
     }
+    if (peek) {
+      if (e.key === Qt.Key_Return || e.key === Qt.Key_Enter) { if (view) applyItem(plain(view.currentItem), !!ctrl, "peek") }
+      peek = false
+      e.accepted = true
+      return
+    }
     if (sheet !== "" || picker.visible || flip.open) {
       if (e.key === Qt.Key_Escape || (flip.open && !picker.visible && e.key === Qt.Key_I)) { closeTop(); e.accepted = true }
       return
     }
+    if (e.key === Qt.Key_Tab || e.key === Qt.Key_Backtab) {
+      cycleView((e.key === Qt.Key_Backtab || (e.modifiers & Qt.ShiftModifier)) ? -1 : 1)
+      e.accepted = true
+      return
+    }
+    if (!ctrl && e.key === Qt.Key_V) { trigger("views"); e.accepted = true; return }
+    if (!ctrl && e.key === Qt.Key_C) { backToCaelestia(); e.accepted = true; return }
+    if (!ctrl && e.key === Qt.Key_P) { if (view && view.currentItem) peek = true; e.accepted = true; return }
     if ((e.key === Qt.Key_I && !ctrl) || e.key === Qt.Key_Menu) {
       flipCurrent()
       e.accepted = true
@@ -309,6 +350,7 @@ FocusScope {
     } else if (ctrl && e.key === Qt.Key_X) {
       service.selectedTypeFilter = ""; service.selectedColorFilter = -1
       service.favouriteFilterActive = false; service.nameQuery = ""
+      peekDock()
       e.accepted = true
     }
   }
@@ -445,10 +487,10 @@ FocusScope {
     id: gridCard
     z: 1
     visible: scene._framed
-    x: Math.min(viewLoader.x, filterBar.x) - 14
+    x: viewLoader.x - 14
     y: viewLoader.y - 14
-    width: Math.max(viewLoader.width, filterBar.width) + 28
-    height: viewLoader.height + 14 + 14 + filterBar.height + 40
+    width: viewLoader.width + 28
+    height: viewLoader.height + 28
     radius: 18
     color: scene.colors ? scene.colors.alpha(scene.colors.surface, 0.78) : "#c8131315"
     border.width: 1
@@ -462,10 +504,10 @@ FocusScope {
   MouseArea {
     z: 1
     readonly property real pad: 40
-    x: Math.min(viewLoader.x, filterBar.x) - pad
+    x: viewLoader.x - pad
     y: viewLoader.y - pad
-    width: Math.max(viewLoader.width, filterBar.width) + pad * 2
-    height: viewLoader.height + 14 + filterBar.height + 40 + pad * 2
+    width: viewLoader.width + pad * 2
+    height: viewLoader.height + pad * 2
     enabled: !scene.modal
     acceptedButtons: Qt.LeftButton | Qt.RightButton
     onClicked: scene.forceActiveFocus()
@@ -480,12 +522,13 @@ FocusScope {
     width: scene.view ? Math.min(scene.viewAvailWidth, scene.view.implicitWidth) : 0
     height: scene.view ? Math.min(scene.viewAvailHeight, scene.view.implicitHeight) : 0
     x: scene._leftInset + 14 + (scene.viewAvailWidth - width) / 2
-    y: Math.round((scene.height - height - 26 - 44) / 2)
+    y: Math.round((scene.height - height) / 2 - (scene.dockShown && !scene.dockAutoHide ? 50 : 0))
     opacity: scene.sheet !== "" ? 0.2 : 1
     Behavior on opacity { NumberAnimation { duration: 200 } }
     onLoaded: {
       const v = scene.view
       v.host = scene
+      v.options = Qt.binding(function() { return L.viewOptions(scene.cfg.view, scene.cfg.viewOptions[scene.cfg.view]) })
       // switching views keeps the selection
       if (scene._keepIndex >= 0 && scene.model && scene._keepIndex < scene.model.count) {
         v.currentIndex = scene._keepIndex
@@ -505,38 +548,116 @@ FocusScope {
     }
   }
 
-  // search + filters, between the view and the key hints
-  ViewFilterBar {
-    id: filterBar
-    z: 3
+  // ── the dock: search + filters, colour scrubber and key hints, on the bottom edge ──
+  // minimalUi.dockAutoHide (default on): parked below the screen like the auto-hiding rail.
+  // Comes up while the cursor is on the bottom edge or the dock, while the search field has
+  // the keyboard (/ or ctrl F), and for a moment after a key that changes the filters (ctrl X);
+  // goes 500 ms after none of those hold. A small handle marks where it is.
+  readonly property bool dockAutoHide: cfg.dockAutoHide !== false
+  property bool _dockPeek: false
+  readonly property bool _dockHeld: bottomEdgeHover.hovered || dockHover.hovered || filterBar.searchFocused
+  readonly property bool dockShown: !dockAutoHide || _dockPeek || _dockHeld
+  on_DockHeldChanged: {
+    if (_dockHeld) { dockHideTimer.stop(); _dockPeek = true }
+    else dockHideTimer.restart()
+  }
+  function peekDock(ms) { _dockPeek = true; dockHideTimer.interval = ms || 1600; dockHideTimer.restart() }
+  Timer { id: dockHideTimer; interval: 500; onTriggered: { scene._dockPeek = false; interval = 500 } }
+
+  Item {
+    id: bottomEdge
+    z: 6
+    visible: scene.dockAutoHide
     enabled: !scene.modal
-    colors: scene.colors
-    service: scene.service
-    backed: !scene._framed
-    width: implicitWidth
-    height: implicitHeight
-    x: Math.round(viewLoader.x + (viewLoader.width - width) / 2)
-    y: viewLoader.y + viewLoader.height + 14
-    opacity: viewLoader.opacity
-    onSearchDone: scene.forceActiveFocus()
+    width: parent.width
+    height: 6
+    y: parent.height - height
+    HoverHandler { id: bottomEdgeHover }
+  }
+  // where the hidden dock is
+  Rectangle {
+    z: 6
+    visible: scene.dockAutoHide && !scene.modal
+    opacity: scene.dockShown ? 0 : 0.55
+    Behavior on opacity { NumberAnimation { duration: 180 } }
+    width: 56; height: 4; radius: 2
+    anchors.horizontalCenter: parent.horizontalCenter
+    y: parent.height - 9
+    color: scene.colors ? scene.colors.surfaceText : "white"
   }
 
-  // count + key hints, under the card (or the unframed view)
-  Text {
-    z: 3
-    y: scene._framed ? gridCard.y + gridCard.height - 28 : filterBar.y + filterBar.height + 12
-    x: viewLoader.x + (viewLoader.width - width) / 2
-    opacity: viewLoader.opacity
-    text: (scene.model ? scene.model.count : 0) + " wallpapers   ·   "
-      + (WallpaperAnalysisService.running && WallpaperAnalysisService.total > 0
-         ? "tagging " + WallpaperAnalysisService.progress + "/" + WallpaperAnalysisService.total + "   ·   " : "")
-      + (scene.view && scene.view.navHint ? scene.view.navHint + "   ·   " : "")
-      + "↵ apply   ·   ctrl ↵ pick monitors   ·   / search   ·   esc close"
-    font.family: scene.colors ? scene.colors.font : "monospace"
-    font.pixelSize: 11
-    color: scene.colors ? scene.colors.alpha(scene.colors.surfaceText, scene._framed ? 0.45 : 0.7) : "#888"
-    style: scene._framed ? Text.Normal : Text.Raised      // straight on the wallpaper: keep it readable
-    styleColor: "#90000000"
+  Item {
+    id: dock
+    z: 7
+    enabled: !scene.modal
+    width: Math.max(filterBar.width, Math.min(scene.width * 0.5, 900)) + 32
+    height: dockCol.implicitHeight + 24
+    anchors.horizontalCenter: parent.horizontalCenter
+    y: scene.dockShown ? parent.height - height - 14 : parent.height + 8
+    Behavior on y { NumberAnimation { duration: 240; easing.type: Easing.OutCubic } }
+    opacity: (scene.dockShown ? 1 : 0) * (scene.sheet !== "" ? 0.2 : 1)
+    Behavior on opacity { NumberAnimation { duration: 200 } }
+    HoverHandler { id: dockHover }
+
+    Rectangle {
+      anchors.fill: parent
+      radius: 18
+      color: scene.colors ? scene.colors.alpha(scene.colors.surface, 0.82) : "#d0131315"
+      border.width: 1
+      border.color: scene.colors ? scene.colors.alpha(scene.colors.outline, 0.2) : "#33ffffff"
+      // clicks on the dock keep the picker open and hand the keyboard back
+      MouseArea { anchors.fill: parent; acceptedButtons: Qt.LeftButton | Qt.RightButton; onClicked: scene.forceActiveFocus() }
+    }
+
+    Column {
+      id: dockCol
+      anchors.horizontalCenter: parent.horizontalCenter
+      y: 12
+      spacing: 8
+      width: parent.width - 32
+
+      ViewFilterBar {
+        id: filterBar
+        anchors.horizontalCenter: parent.horizontalCenter
+        colors: scene.colors
+        service: scene.service
+        backed: false
+        width: implicitWidth
+        height: implicitHeight
+        onSearchDone: { scene.forceActiveFocus(); scene.peekDock(900) }
+      }
+
+      // colour of every wallpaper in list order; click / drag jumps (any view)
+      ColourScrubber {
+        id: scrubber
+        width: parent.width
+        colors: scene.colors
+        model: scene.model
+        currentIndex: scene.view ? scene.view.currentIndex : -1
+        onJump: function(i) {
+          if (!scene.view) return
+          scene.view.keyboardNav = true
+          scene.view.currentIndex = i
+          scene.view.positionAt(i)
+        }
+      }
+
+      // count + key hints
+      Text {
+        anchors.horizontalCenter: parent.horizontalCenter
+        width: Math.min(implicitWidth, parent.width)
+        horizontalAlignment: Text.AlignHCenter
+        wrapMode: Text.WordWrap
+        text: (scene.model ? scene.model.count : 0) + " wallpapers   ·   "
+          + (WallpaperAnalysisService.running && WallpaperAnalysisService.total > 0
+             ? "tagging " + WallpaperAnalysisService.progress + "/" + WallpaperAnalysisService.total + "   ·   " : "")
+          + (scene.view && scene.view.navHint ? scene.view.navHint + "   ·   " : "")
+          + "↵ apply   ·   / search   ·   v views   ·   tab next view   ·   p peek   ·   c caelestia   ·   esc close"
+        font.family: scene.colors ? scene.colors.font : "monospace"
+        font.pixelSize: 11
+        color: scene.colors ? scene.colors.alpha(scene.colors.surfaceText, 0.5) : "#888"
+      }
+    }
   }
 
   // ── sheets ──
@@ -549,11 +670,21 @@ FocusScope {
     contentWidth: (scene.sheet === "wallhaven" || scene.sheet === "steam") ? Math.min(1400, scene.width - 160)
       : scene.sheet === "effects" ? Math.min(1240, scene.width - 160)
       : scene.sheet === "advanced" ? Math.min(1100, scene.width - 160) : -1
-    content: scene.sheet === "wallhaven" ? whC
+    content: scene.sheet === "views" ? viewsC
+      : scene.sheet === "wallhaven" ? whC
       : scene.sheet === "steam" ? swC
       : scene.sheet === "effects" ? fxC
       : scene.sheet === "advanced" ? advC : null
     onCloseRequested: { scene.sheet = ""; scene.forceActiveFocus() }
+  }
+  Component {
+    id: viewsC
+    ViewSwitcher {
+      colors: scene.colors
+      scene: scene
+      onPicked: function(id) { scene.pickView(id) }
+      onCloseRequested: { scene.sheet = ""; scene.forceActiveFocus() }
+    }
   }
   Component {
     id: whC
@@ -593,6 +724,60 @@ FocusScope {
         if (scene.previewMode) return
         DaemonClient.retheme(scheme, mode, (typeof colorIndex === "number") ? colorIndex : Config.matugenColorIndex)
       }
+    }
+  }
+
+  // ── peek: the selected wallpaper full screen with a slow pan and zoom; any key or click
+  //    comes back (↵ applies it) ──
+  Item {
+    id: peekLayer
+    anchors.fill: parent
+    z: 40
+    visible: opacity > 0.01
+    opacity: scene.peek ? 1 : 0
+    Behavior on opacity { NumberAnimation { duration: 260; easing.type: Easing.OutCubic } }
+    readonly property var it: scene.peek && scene.view ? scene.view.currentItem : null
+    Rectangle { anchors.fill: parent; color: "black" }
+    Image {
+      id: peekImg
+      anchors.centerIn: parent
+      width: parent.width; height: parent.height
+      fillMode: Image.PreserveAspectCrop
+      asynchronous: true
+      source: !peekLayer.it ? ""
+        : ImageService.fileUrl(peekLayer.it.type === "static" ? peekLayer.it.path : peekLayer.it.thumb)
+      sourceSize.width: scene.width
+      scale: 1.04
+      SequentialAnimation on scale {
+        running: scene.peek
+        loops: Animation.Infinite
+        NumberAnimation { from: 1.04; to: 1.16; duration: 14000; easing.type: Easing.InOutSine }
+        NumberAnimation { from: 1.16; to: 1.04; duration: 14000; easing.type: Easing.InOutSine }
+      }
+      SequentialAnimation on anchors.horizontalCenterOffset {
+        running: scene.peek
+        loops: Animation.Infinite
+        NumberAnimation { from: -scene.width * 0.025; to: scene.width * 0.025; duration: 17000; easing.type: Easing.InOutSine }
+        NumberAnimation { from: scene.width * 0.025; to: -scene.width * 0.025; duration: 17000; easing.type: Easing.InOutSine }
+      }
+    }
+    Text {
+      anchors.horizontalCenter: parent.horizontalCenter
+      anchors.bottom: parent.bottom
+      anchors.bottomMargin: 28
+      text: (peekLayer.it ? peekLayer.it.name + "   ·   " : "") + "↵ apply   ·   any key back"
+      font.family: scene.colors ? scene.colors.font : "monospace"
+      font.pixelSize: 12
+      color: "#e8ffffff"
+      style: Text.Raised
+      styleColor: "#a0000000"
+    }
+    MouseArea {
+      anchors.fill: parent
+      enabled: scene.peek
+      acceptedButtons: Qt.AllButtons
+      onClicked: scene.peek = false
+      onWheel: function(w) { w.accepted = true }
     }
   }
 

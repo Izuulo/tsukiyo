@@ -35,12 +35,15 @@ StyledWindow {
         return hasFullscreenOnNormalWs;
     }
 
-    property real fsTransitionProg: hasFullscreen ? 1 : 0
+    // Izuulo/caelestia: the frame, bar and drawers also step aside while the full-screen wallpaper picker is open
+    readonly property bool hideChrome: hasFullscreen || Hypr.wallPickerOpen
+
+    property real fsTransitionProg: hideChrome ? 1 : 0
     readonly property real sdfBorderOffset: 2 * fsTransitionProg // SDFs joins are not exact, so offset by 2px to ensure nothing shows
     readonly property real borderThickness: contentItem.Config.border.thickness * (1 - fsTransitionProg)
     readonly property real borderRounding: contentItem.Config.border.rounding * (1 - fsTransitionProg)
     readonly property real shadowOpacity: 0.7 * (1 - fsTransitionProg)
-    readonly property real borderLayoutThickness: hasFullscreen ? 0 : contentItem.Config.border.thickness
+    readonly property real borderLayoutThickness: hideChrome ? 0 : contentItem.Config.border.thickness
 
     property color surfaceColour: Colours.tPalette.m3surface
 
@@ -58,7 +61,7 @@ StyledWindow {
         return Math.max(...thresholds);
     }
 
-    onHasFullscreenChanged: {
+    onHideChromeChanged: {
         screenState.launcher = false;
         screenState.session = false;
         screenState.dashboard = false;
@@ -71,7 +74,7 @@ StyledWindow {
     WlrLayershell.layer: (fsTransitionProg > 0 && contentItem.Config.general.showOverFullscreen) || (hasSpecialWorkspace && hasFullscreenOnNormalWs) ? WlrLayer.Overlay : WlrLayer.Top
     WlrLayershell.keyboardFocus: screenState.launcher || screenState.session || (screenState.pages && screenState.pagesSticky) ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
 
-    mask: hasFullscreen ? emptyRegion : regions
+    mask: hideChrome ? emptyRegion : regions
 
     anchors.top: true
     anchors.bottom: true
@@ -299,7 +302,7 @@ StyledWindow {
         panels: panels
         bar: bar
         borderThickness: root.borderLayoutThickness
-        fullscreen: root.hasFullscreen
+        fullscreen: root.hideChrome
 
         Panels {
             id: panels
@@ -354,7 +357,7 @@ StyledWindow {
             screenState: root.screenState
             popouts: panels.popouts
 
-            fullscreen: root.hasFullscreen
+            fullscreen: root.hideChrome
         }
     }
 

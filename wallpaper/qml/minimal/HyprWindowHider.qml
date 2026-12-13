@@ -27,7 +27,7 @@ Item {
   // keys, so workspace (and every other compositor) keybind can't act behind the picker; keys
   // that aren't bound there go to the picker. Restore (and the exit watcher) always resets it.
   property bool blockKeybinds: true
-  property var toggleKeys: ["ALT + X", "SUPER + ALT + W"]
+  property var toggleKeys: ["ALT + X", "SUPER + ALT + X"]
   property string toggleCommand: "skwd wall toggle"
 
   readonly property string _submapEnter: {

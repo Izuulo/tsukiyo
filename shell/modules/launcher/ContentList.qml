@@ -170,6 +170,12 @@ Item {
                 Quickshell.execDetached(["xdg-open", Paths.wallsdir]);
                 root.screenState.launcher = false;
             }
+            // tsukiyo: the full-screen picker (skwd-wall minimal UI) in its last view; it hides this shell's frame
+            // while open (Hypr.wallPickerOpen) and its "Caelestia" view brings this strip back
+            onViewsRequested: {
+                root.screenState.launcher = false;
+                Quickshell.execDetached(["skwd", "wall", "show"]);
+            }
         }
     }
 

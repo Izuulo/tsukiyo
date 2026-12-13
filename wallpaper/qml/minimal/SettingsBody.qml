@@ -48,6 +48,18 @@ Flickable {
     }
 
     Item { width: 1; height: 2 }
+    SectionLabel { colors: sb.colors; text: "Search bar" }
+    Flow {
+      width: parent.width; spacing: 6
+      Chip {
+        colors: sb.colors
+        text: "Auto-hide at the bottom"
+        checked: !sb.cfg || sb.cfg.dockAutoHide !== false
+        onClicked: sb._set("dockAutoHide", !checked)
+      }
+    }
+
+    Item { width: 1; height: 2 }
     SectionLabel { colors: sb.colors; text: "Rail buttons" }
     Flow {
       width: parent.width; spacing: 6

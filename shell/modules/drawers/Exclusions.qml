@@ -3,6 +3,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import Quickshell
 import Caelestia.Config
+import qs.services
 import qs.components.containers
 import qs.modules.bar as Bar
 
@@ -14,7 +15,8 @@ Scope {
 
     ExclusionZone {
         anchors.left: true
-        exclusiveZone: root.bar.exclusiveZone
+        // Izuulo/caelestia: the wallpaper picker gets the whole screen while the frame is hidden (Hypr.wallPickerOpen)
+        exclusiveZone: Hypr.wallPickerOpen ? 0 : root.bar.exclusiveZone
     }
 
     ExclusionZone {
@@ -32,7 +34,7 @@ Scope {
     component ExclusionZone: StyledWindow {
         screen: root.screen
         name: "border-exclusion"
-        exclusiveZone: contentItem.Config.border.thickness
+        exclusiveZone: Hypr.wallPickerOpen ? 0 : contentItem.Config.border.thickness
         mask: Region {}
         implicitWidth: 1
         implicitHeight: 1

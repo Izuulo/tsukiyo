@@ -1,7 +1,7 @@
 #!/usr/bin/env sh
 # Render the minimal picker offscreen to a PNG without touching the desktop.
 #   tests/preview/run.sh [state] [out.png]
-# state: "" | filter | audio | settings | wallhaven | steam | effects | advanced | menu | flip
+# state: "" | filter | audio | settings | wallhaven | steam | effects | advanced | menu | flip | views | peek
 #   tests/preview/run.sh shell   -> load the real shell.qml offscreen with selectorUi=minimal and
 #                                  fail on any QML load error (catches missing qmldir entries etc.)
 #   SKWD_PREVIEW_VIEW=grid|coverflow|filmstrip|slices|hex picks the layout, SKWD_PREVIEW_AUTOHIDE=1 hides the rail.
