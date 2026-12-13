@@ -46,6 +46,12 @@ arrives. That "when" is a map; this script makes the maps.
   the subject (crops, see `_crop_rect`): passed to the transition in EXTRA and to Caelestia in
   its crops.json, so both draw the same part of the picture. The windows slide away first and come back
   when it has played (`_windows_away`; WALLFX_HIDE_WINDOWS=0 turns that off).
+  NOCTALIA. Under the Noctalia shell (WALLFX_TARGET=noctalia, or this session's `noctalia` running, and no
+  Caelestia), Noctalia draws every picture: `apply` hands it over with `noctalia msg wallpaper-set` and Noctalia's
+  own transition plays (no outline, awww is never started). A video or Wallpaper Engine item: its still becomes
+  Noctalia's picture (colours follow) and skwd-daemon plays it on top. What plays on which screen is kept in
+  NOCTALIA_PLAYING (~/.local/state/wallfx/noctalia-playing.json), written before Noctalia is switched, so a
+  watcher can tell wallfx's own changes from ones made in Noctalia (yoake's wallsync).
     wallfx windows-show [SPEC]     bring back windows a change slid away (normally automatic; the spec is kept in
                                    ~/.cache/wallfx/hidden-windows)
     wallfx install                 set up the cut-out venv (CUDA, a few GB)
@@ -74,6 +80,7 @@ STATE = os.path.join(os.environ.get("XDG_RUNTIME_DIR") or "/tmp", "skwd-wallfx.s
 VENV = os.path.join(HOME, ".local", "share", "wallfx")
 VENV_PY = os.path.join(VENV, "venv", "bin", "python")
 FX_SHELL = os.path.join(HERE, "shell.qml")
+NOCTALIA_PLAYING = os.path.join(HOME, ".local", "state", "wallfx", "noctalia-playing.json")
 
 FIELD_MAX = 1280    # long side of an outline map
 SD_RANGE = 16.0     # signed distance stored in +-16 map px around the outline
@@ -573,8 +580,11 @@ def _state(word):
 def apply(img, outputs, extra):
     _state("preparing")
     try:
-        if target() == "caelestia":
+        t = target()
+        if t == "caelestia":
             return _caelestia_apply(img, outputs, extra)
+        if t == "noctalia":
+            return _noctalia_apply(img, outputs, extra)
         we = (extra or {}).get("_we")
         if we:
             # Without Caelestia a scene has no transition: the daemon swaps it in on the screens asked for.
@@ -828,12 +838,34 @@ def _caelestia_running():
     return False
 
 
+def _noctalia_running():
+    """This session's Noctalia shell (same XDG_RUNTIME_DIR: a nested test session's doesn't count)."""
+    mine = os.environ.get("XDG_RUNTIME_DIR")
+    for pid in os.listdir("/proc"):
+        if not pid.isdigit():
+            continue
+        try:
+            with open(f"/proc/{pid}/comm") as f:
+                if f.read().strip() != "noctalia":
+                    continue
+            if not mine:
+                return True
+            with open(f"/proc/{pid}/environ", "rb") as f:
+                if ("XDG_RUNTIME_DIR=" + mine).encode() in f.read().split(b"\0"):
+                    return True
+        except OSError:
+            pass
+    return False
+
+
 def target():
-    """"caelestia" or "skwd": who shows the wallpaper."""
+    """"caelestia", "noctalia" or "skwd": who shows the wallpaper."""
     t = os.environ.get("WALLFX_TARGET", "").strip().lower()
-    if t in ("caelestia", "skwd"):
+    if t in ("caelestia", "noctalia", "skwd"):
         return t
-    return "caelestia" if _caelestia_running() else "skwd"
+    if _caelestia_running():
+        return "caelestia"
+    return "noctalia" if _noctalia_running() else "skwd"
 
 
 def caelestia_ipc(*args):
@@ -1328,6 +1360,104 @@ def _apply(img, outputs, extra):
 
 def _clear_covers(outputs, kind="static"):
     subprocess.run([os.path.join(os.path.dirname(HERE), "scripts", "clear-covers"), kind, *outputs])
+
+
+# ───────────────────────────── Noctalia ─────────────────────────────
+
+def noctalia_set(img, outputs):
+    """Noctalia's picture on OUTPUTS (none: every screen)."""
+    ok = True
+    for out in (outputs or [None]):
+        cmd = ["noctalia", "msg", "wallpaper-set"] + ([out] if out else []) + [img]
+        try:
+            ok = subprocess.run(cmd, capture_output=True, timeout=5).returncode == 0 and ok
+        except (OSError, subprocess.TimeoutExpired):
+            ok = False
+    return ok
+
+
+def noctalia_playing():
+    """{output: {"type": "video", "path", "still"} or {"type": "we", "we_id", "still"}}."""
+    try:
+        with open(NOCTALIA_PLAYING, encoding="utf-8") as f:
+            d = json.load(f)
+        return d if isinstance(d, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def _noctalia_mark(outputs, what):
+    """Record WHAT (None: a picture) as playing on OUTPUTS; written before Noctalia is switched."""
+    d = noctalia_playing()
+    for out in outputs:
+        if what:
+            d[out] = what
+        else:
+            d.pop(out, None)
+    os.makedirs(os.path.dirname(NOCTALIA_PLAYING), exist_ok=True)
+    tmp = NOCTALIA_PLAYING + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(d, f)
+    os.replace(tmp, NOCTALIA_PLAYING)
+
+
+def _stop_players(outputs):
+    """A picture again: stop this session's video players and scenes on OUTPUTS. Scenes and Workshop videos go
+    through clear-covers; the daemon's own video player (skwd-paper OUT FILE) is stopped here, since no daemon
+    apply will replace it. awww must not cover Noctalia either."""
+    _clear_covers(outputs, "static")
+    mine = os.environ.get("XDG_RUNTIME_DIR")
+    for pid in os.listdir("/proc"):
+        if not pid.isdigit():
+            continue
+        try:
+            with open(f"/proc/{pid}/cmdline", "rb") as f:
+                argv = [a.decode(errors="replace") for a in f.read().split(b"\0") if a]
+            if not argv or os.path.basename(argv[0]) not in ("skwd-paper", "awww-daemon"):
+                continue
+            if mine:
+                with open(f"/proc/{pid}/environ", "rb") as f:
+                    if ("XDG_RUNTIME_DIR=" + mine).encode() not in f.read().split(b"\0"):
+                        continue
+            if os.path.basename(argv[0]) == "skwd-paper" and outputs and len(argv) >= 2 and argv[1] not in outputs:
+                continue
+            os.kill(int(pid), 15)
+        except (OSError, ValueError):
+            pass
+
+
+def _noctalia_apply(img, outputs, extra):
+    """Noctalia draws pictures; skwd-daemon plays videos and scenes on top of their still."""
+    _state("skip")
+    _thaw_players()
+    extra = extra or {}
+    screens = list(extra.get("screens") or outputs or [m.get("name") for m in _monitors() if m.get("name")])
+    we = extra.get("_we")
+    if we:
+        still = img if img and os.path.isfile(img) else _scene_still(we, "")
+        _clear_covers(screens, "we")
+        _noctalia_mark(screens, {"type": "we", "we_id": str(we), "still": still or ""})
+        if still:
+            noctalia_set(still, screens)
+        return 0 if daemon_apply_we(str(we), screens, extra) else 1
+    video = extra.get("_video") or (img if _is_video(img) else None)
+    if video:
+        still = img if img and img != video else frame(video)
+        _clear_covers(outputs, "video")
+        _noctalia_mark(screens, {"type": "video", "path": video, "still": still or ""})
+        if still:
+            noctalia_set(still, outputs)
+        return 0 if daemon_apply(video, outputs, _audio(extra)) else 1
+    # A scene is one process for all its screens, and skwd-daemon restarts it on every screen it had: a picture on
+    # some of them stops it everywhere (the other screens keep its still, as a picture).
+    before = noctalia_playing()
+    scenes = {w.get("we_id") for o, w in before.items() if o in screens and w.get("type") == "we"}
+    gone = [o for o, w in before.items() if w.get("type") == "we" and w.get("we_id") in scenes]
+    _noctalia_mark(sorted(set(screens) | set(gone)), None)
+    _stop_players(outputs)
+    if scenes:
+        _clear_covers([], "static")
+    return 0 if noctalia_set(img, outputs) else 1
 
 
 def _plain(img, outputs, extra):
