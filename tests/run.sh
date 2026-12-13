@@ -1,10 +1,12 @@
 #!/usr/bin/env bash
 # tsukiyo's checks: Caelestia's shell loads with upstream Quickshell, its Hyprland starts no second keyring or polkit
-# agent, the JS tests pass, and no personal details are committed.
+# agent, the login command survives greetd, the qs wrapper routes right, the JS tests pass, and no personal details are committed.
 set -u
 R=$(cd "$(dirname "$0")/.." && pwd); fail=0
 "$R/checks/check-shell.sh" || fail=1
 "$R/checks/check-execs.sh" || fail=1
+"$R/tests/greeter.test.sh" || fail=1     # the login command under greetd's rules, with the dots session loop
+"$R/tests/qs-wrapper.test.sh" || fail=1  # bin/qs sends only Caelestia to upstream Quickshell
 node --test "$R"/tests/*.test.mjs "$R"/spotlight/tests/*.test.mjs >/dev/null 2>&1 \
   || { echo "node tests failed: node --test tests/*.test.mjs spotlight/tests/*.test.mjs"; fail=1; }
 # Personal details: e-mail addresses and LAN addresses. Upstream code (shell/) and third-party shaders are skipped;
