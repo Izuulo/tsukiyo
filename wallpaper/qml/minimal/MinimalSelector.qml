@@ -132,7 +132,8 @@ Scope {
 
   function _fxPhase(p) {
     if (!_holding || p === "") return
-    if (p === "skip" || (p === "idle" && _fxSeen)) { _endHold(); return }
+    // windows come back as the transition starts fading, as wallfx's own watcher does for the shell's strip
+    if (p === "skip" || ((p === "fadeout" || p === "idle") && _fxSeen)) { _endHold(); return }
     if (p === "idle") return         // a write left over from before this transition
     holdStart.stop()
     if (p === "preparing") return

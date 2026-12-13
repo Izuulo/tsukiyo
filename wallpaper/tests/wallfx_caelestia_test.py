@@ -53,7 +53,7 @@ class CaelestiaTarget(unittest.TestCase):
             return self.play_ok
         fx._play = play
         fx.daemon_apply = lambda *a, **k: self.calls.append(("daemon",) + a) or True
-        fx.daemon_apply_we = lambda we, screens: self.calls.append(("daemon-we", we, screens)) or True
+        fx.daemon_apply_we = lambda we, screens, extra=None: self.calls.append(("daemon-we", we, screens, extra)) or True
         fx.awww_current = lambda: self.calls.append(("awww",)) or {}
         fx._ensure_awww = lambda: self.calls.append(("awww",)) or True
         fx._clear_covers = lambda *a, **k: self.calls.append(("covers",))
@@ -162,7 +162,7 @@ class CaelestiaTarget(unittest.TestCase):
         self.assertEqual(self.kinds(), ["covers", "ipc", "daemon-we"])
         self.assertEqual(self.calls[1][:3], ("ipc", "videoOn", still))
         self.assertEqual(json.loads(self.calls[1][3]), {"type": "we", "we_id": "123"})
-        self.assertEqual(self.calls[2], ("daemon-we", "123", ["DP-3", "DP-1"]))   # every screen
+        self.assertEqual(self.calls[2][:3], ("daemon-we", "123", ["DP-3", "DP-1"]))   # every screen
 
     def test_scene_without_preview_falls_back_to_the_given_still(self):
         self.scene(preview=None)
@@ -213,6 +213,21 @@ class CaelestiaTarget(unittest.TestCase):
         self.play_ok = False
         self.fx.apply(self.new, [], {})
         self.assertEqual(self.fx._read_crops()[1], {})
+
+    def test_scene_keeps_per_screen_audio(self):
+        self.scene(preview=None)
+        self.fx.apply("", [], {"_we": "123", "outputs_audio": {"DP-1": False}, "neighbors": ["/x"]})
+        we = [c for c in self.calls if c[0] == "daemon-we"][-1]
+        self.assertEqual(self.fx._audio(we[3]), {"outputs_audio": {"DP-1": False}})
+
+    def test_skwd_target_scene_goes_straight_to_the_daemon(self):
+        # the picker sends scenes through wallfx too; without Caelestia there is no transition for one
+        os.environ["WALLFX_TARGET"] = "skwd"
+        self.assertEqual(self.fx.apply("", [], {"_we": "123", "screens": ["DP-1"]}), 0)
+        self.assertEqual(self.kinds(), ["covers", "daemon-we"])
+        self.assertEqual(self.calls[-1][1:3], ("123", ["DP-1"]))
+        with open(self.fx.STATE) as f:
+            self.assertEqual(f.read(), "skip")              # the picker stops waiting at once
 
     def test_skwd_target_unchanged(self):
         os.environ["WALLFX_TARGET"] = "skwd"

@@ -168,18 +168,23 @@ QtObject {
         p.command = [Config.installDir + "/scripts/clear-covers", kind].concat(outputs || [])
         p.running = true
     }
+    // Every change from the picker goes through `wallfx apply`, the same engine the Caelestia shell's strip uses
+    // (WallMeta's fxProc): under Caelestia it slides the windows away, plays the outline, and hands over through
+    // Caelestia's IPC; otherwise it swaps awww underneath and makes the wall.apply call itself. It falls back to a
+    // plain change on its own, and writes where it is to skwd-wallfx.state, which the picker waits on.
+    readonly property bool _fx: Config.wallfxEnabled && Config.installDir !== ""
+    function _wallfx(file, outputs, extra, callback) {
+        client.lastApplyFx = true
+        Quickshell.execDetached([Config.installDir + "/wallfx/wallfx", "apply",
+                                 "--extra", JSON.stringify(extra), file || ""].concat(outputs || []))
+        if (callback) callback({ok: true})
+    }
     function applyStatic(path, outputs, neighbors, screens, callback) {
-        // wallfx: the helper covers the screen with the transition, swaps awww
-        // underneath, then makes this same wall.apply call itself (falls back to
-        // a plain apply when the skwd-wallfx instance isn't running).
-        if (Config.wallfxEnabled && Config.installDir !== "") {
+        if (client._fx) {
             const extra = {}
             if (neighbors && neighbors.length) extra.neighbors = neighbors
             if (screens && screens.length) extra.screens = screens
-            client.lastApplyFx = true
-            Quickshell.execDetached([Config.installDir + "/wallfx/wallfx", "apply",
-                                     "--extra", JSON.stringify(extra), path].concat(outputs || []))
-            if (callback) callback({ok: true})
+            _wallfx(path, outputs, extra, callback)
             return
         }
         client.lastApplyFx = false
@@ -190,18 +195,14 @@ QtObject {
         _clearCoversThen("static", outputs, function() { call("wall.apply", params, callback) })
     }
     function applyVideo(path, outputs, neighbors, screens, audioMap, volumeMap, callback) {
-        // wallfx: the outline transition plays on the video's first frame, then the
-        // helper hands the video itself to the daemon (it starts on that same frame).
-        if (Config.wallfxEnabled && Config.installDir !== "") {
+        // the outline plays on the video's first frame, then the video starts on that same frame
+        if (client._fx) {
             const extra = {}
             if (neighbors && neighbors.length) extra.neighbors = neighbors
             if (screens && screens.length) extra.screens = screens
             if (audioMap) extra.outputs_audio = audioMap
             if (volumeMap) extra.outputs_volume = volumeMap
-            client.lastApplyFx = true
-            Quickshell.execDetached([Config.installDir + "/wallfx/wallfx", "apply",
-                                     "--extra", JSON.stringify(extra), path].concat(outputs || []))
-            if (callback) callback({ok: true})
+            _wallfx(path, outputs, extra, callback)
             return
         }
         client.lastApplyFx = false
@@ -227,6 +228,16 @@ QtObject {
         p.running = true
     }
     function applyWE(weId, screens, audioMap, volumeMap, callback, still) {
+        // a scene: the outline plays on a render of it (or its Workshop preview, else STILL), as the strip does
+        // (--extra {_we}); without Caelestia wallfx hands it straight to the daemon
+        if (client._fx) {
+            const extra = {_we: String(weId)}
+            if (screens && screens.length) extra.screens = screens
+            if (audioMap) extra.outputs_audio = audioMap
+            if (volumeMap) extra.outputs_volume = volumeMap
+            _wallfx(String(still || "").replace(/^file:\/\//, ""), [], extra, callback)
+            return
+        }
         client.lastApplyFx = false
         var params = {type: "we", we_id: weId, screens: screens || []}
         if (audioMap) params.outputs_audio = audioMap

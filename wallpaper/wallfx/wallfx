@@ -507,12 +507,18 @@ def _is_video(path):
     return path.lower().endswith(VIDEO_EXTS)
 
 
-def daemon_apply_we(we_id, screens):
+AUDIO_KEYS = ("outputs_audio", "outputs_volume")      # per-screen audio the picker's monitor sheet sets
+
+
+def _audio(extra):
+    return {k: v for k, v in (extra or {}).items() if k in AUDIO_KEYS and v}
+
+
+def daemon_apply_we(we_id, screens, extra=None):
     """wall.apply for a Wallpaper Engine scene on SCREENS (the daemon renders a scene only on
     the screens it is given)."""
-    return subprocess.run(["skwd", "wall", "apply", json.dumps({"type": "we", "we_id": str(we_id),
-                                                                 "screens": list(screens)})],
-                          capture_output=True).returncode == 0
+    params = {"type": "we", "we_id": str(we_id), "screens": list(screens), **_audio(extra)}
+    return subprocess.run(["skwd", "wall", "apply", json.dumps(params)], capture_output=True).returncode == 0
 
 
 def daemon_apply(img, outputs, extra=None):
@@ -569,6 +575,13 @@ def apply(img, outputs, extra):
     try:
         if target() == "caelestia":
             return _caelestia_apply(img, outputs, extra)
+        we = (extra or {}).get("_we")
+        if we:
+            # Without Caelestia a scene has no transition: the daemon swaps it in on the screens asked for.
+            _state("skip")
+            screens = (extra or {}).get("screens") or outputs or [m.get("name") for m in _monitors() if m.get("name")]
+            _clear_covers(screens, "we")
+            return 0 if daemon_apply_we(we, screens, extra) else 1
         return _apply(img, outputs, extra)
     except BaseException:
         _state("skip")
@@ -840,7 +853,7 @@ def caelestia_set(img, extra=None):
     if we:
         _clear_covers([], "we")             # Workshop video players; the daemon swaps the scene itself
         r = caelestia_ipc("videoOn", img or "", json.dumps({"type": "we", "we_id": str(we)}))
-        ok = daemon_apply_we(we, [m.get("name") for m in _monitors() if m.get("name")])
+        ok = daemon_apply_we(we, [m.get("name") for m in _monitors() if m.get("name")], extra)
         return ok and bool(r) and r.returncode == 0
     video = (extra or {}).get("_video") or (img if _is_video(img) else None)
     if not video:
@@ -849,7 +862,7 @@ def caelestia_set(img, extra=None):
     still = img if img != video else frame(video)
     _clear_covers([], "video")              # Workshop video players the daemon doesn't track
     r = caelestia_ipc("videoOn", still or "", json.dumps({"type": "video", "path": video}))
-    ok = daemon_apply(video, [], {})
+    ok = daemon_apply(video, [], _audio(extra))
     return ok and bool(r) and r.returncode == 0
 
 
@@ -1214,7 +1227,7 @@ def _write_crops(img, crops):
 
 def _caelestia_apply(img, outputs, extra=None):
     """The outline over Caelestia: it shows one wallpaper on every screen, so all outputs change."""
-    fx_extra = {"_target": "caelestia"}
+    fx_extra = {"_target": "caelestia", **_audio(extra)}
     # The windows slide away first (while the maps and a scene's still are made), and come back when it has played.
     away = _windows_away()
     we = (extra or {}).get("_we")
