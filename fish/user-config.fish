@@ -37,5 +37,5 @@ end
 # snippet, so undo all of Caelestia's sequences.txt (foreground, background, cursor, selection, 16-colour palette)
 # and let kitty show the colours from its config. Under tsukiyo this does nothing.
 if string match -q '*/noctalia/kitty.conf' -- "$CAELESTIA_KITTY"
-    printf '\e]110\e\\\e]111\e\\\e]112\e\\\e]117\e\\\e]119\e\\\e]104\e\\'
+    printf '\e]110\a\e]111\a\e]112\a\e]117\a\e]119\a\e]104\a'
 end
