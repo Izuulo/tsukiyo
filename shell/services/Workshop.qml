@@ -32,7 +32,7 @@ Singleton {
     property var status: ({}) // Workshop id -> skwd's status (queued / downloading / done / error / auth_error)
     property var progress: ({}) // Workshop id -> 0..1
     // skwd's line about the running download, or (loginNeeded) how to give steamcmd the Steam login it's missing
-    readonly property string message: loginNeeded ? qsTr("Steam login needed: run `steamcmd +login %1 +quit` in a terminal, then download again").arg(steamUser || "<username>") : skwdMessage
+    readonly property string message: loginNeeded ? qsTr("Steam login needed: run `steamcmd +login %1 +quit` in a terminal, then click Download again").arg(steamUser || "<username>") : skwdMessage
     property string skwdMessage: ""
     property bool loginNeeded: false
 
@@ -123,6 +123,12 @@ Singleton {
         const s = Object.assign({}, status);
         s[safe] = "queued";
         status = s;
+        // Izuulo/caelestia: after a failed Steam login skwd keeps its queue paused until told to retry; with the login
+        // fixed, a click on Download is that retry (it also brings back anything else the failure set aside)
+        if (loginNeeded) {
+            loginNeeded = false;
+            Quickshell.execDetached(["skwd", "steam", "retry"]);
+        }
         Quickshell.execDetached(["skwd", "steam", "download", JSON.stringify({
                 id: safe
             })]);
