@@ -19,8 +19,9 @@ Variants {
         screen: modelData
         name: "background"
         WlrLayershell.exclusionMode: ExclusionMode.Ignore
-        // Izuulo/caelestia: while a video plays (Wallpapers.video) the window steps aside like with no wallpaper
-        readonly property bool drawsWallpaper: contentItem.Config.background.wallpaperEnabled && !Wallpapers.video
+        // Izuulo/caelestia: while a video plays (Wallpapers.video) the window steps aside like with no wallpaper;
+        // if its player isn't running (Wallpapers.playerDead) the picture is drawn instead of a bare screen
+        readonly property bool drawsWallpaper: contentItem.Config.background.wallpaperEnabled && (!Wallpapers.video || Wallpapers.playerDead)
 
         WlrLayershell.layer: drawsWallpaper ? WlrLayer.Background : WlrLayer.Bottom
         color: drawsWallpaper ? "black" : "transparent"

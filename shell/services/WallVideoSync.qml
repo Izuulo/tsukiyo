@@ -5,6 +5,9 @@
 //     awww-daemon, which a restored picture starts on the Background layer);
 //   - a video / scene (Wallpapers.videoWhat): it's applied again through skwd if skwd has something else.
 // Checked when Caelestia starts, a few seconds after it reaches the daemon (its restore), and on every wall.applied.
+// While a video / scene is chosen its player is also watched: skwd reports a scene applied even when
+// linux-wallpaperengine dies loading it, so a player missing for a few checks sets Wallpapers.playerDead and the
+// picture is drawn instead of a bare screen. A player that turns up later clears it.
 
 import QtQuick
 import Quickshell
@@ -96,6 +99,37 @@ exec skwd wall apply "$1"`, "sh", JSON.stringify(what?.type === "we" ? {
         onExited: code => {
             if (code !== 0) // gone (deleted, unsubscribed): show the picture (its first frame) instead
                 root.wallpapers.videoOff();
+        }
+    }
+
+    // Is this session's player for what's chosen running? linux-wallpaperengine for a scene, skwd-paper for a video.
+    property int misses: 0
+    readonly property int missesToDead: 3 // ~9 s: a player being (re)started isn't taken for a dead one
+
+    Process {
+        id: alive
+
+        command: ["sh", "-c", `for p in $(if [ "$1" = we ]; then pgrep -f '^[^ ]*linux-wallpaperengine'; else pgrep -x skwd-paper; fi); do
+  tr '\\0' '\\n' < /proc/$p/environ 2>/dev/null | grep -qxF "XDG_RUNTIME_DIR=$XDG_RUNTIME_DIR" && exit 0
+done; exit 1`, "sh", root.wallpapers.videoWhat?.type === "we" ? "we" : "video"]
+        onExited: code => {
+            if (code === 0) {
+                root.misses = 0;
+                root.wallpapers.playerDead = false;
+            } else if (++root.misses >= root.missesToDead) {
+                root.wallpapers.playerDead = true;
+            }
+        }
+    }
+
+    Timer {
+        interval: 3000
+        repeat: true
+        running: root.wallpapers.video && !reapply.running
+        onRunningChanged: root.misses = 0
+        onTriggered: {
+            if (!alive.running)
+                alive.running = true;
         }
     }
 

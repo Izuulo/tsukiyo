@@ -1,0 +1,7 @@
+[Unit]
+Description=Unsubscribe queued Wallpaper Engine Workshop items
+
+[Service]
+Type=oneshot
+# Steam writes its pid before it has logged in; give it a couple of minutes to come up
+ExecStart=%h/.local/bin/we-unsubscribe --wait 180

@@ -195,7 +195,7 @@ Singleton {
     }
 
     // Permanently deletes a wallpaper from disk (the picture, the video file, or the Workshop item's folder) and
-    // tells skwd-daemon to forget it. Not recoverable from the Trash. Remote results (Wallhaven / Workshop) can't be deleted.
+    // tells skwd-daemon to forget it; a Workshop item is also unsubscribed so Steam doesn't download it again. Not recoverable from the Trash. Remote results (Wallhaven / Workshop) can't be deleted.
     function remove(entry: var): bool {
         const type = entry.type ?? "static";
         let target = "";
@@ -222,6 +222,9 @@ skwd wall delete "$2" >/dev/null 2>&1; true`, "sh", target, JSON.stringify(type 
         // gone from the strip at once; the daemon's list and the file watcher catch up behind it
         extras = extras.filter(e => e.key !== entry.key || e.type !== type);
         delProc.running = true;
+        // a Workshop item comes back unless Steam is told to unsubscribe (queued until Steam runs: bin/we-unsubscribe)
+        if (type === "we")
+            Quickshell.execDetached(["sh", "-c", `exec "$HOME/.local/bin/we-unsubscribe" "$1" >/dev/null 2>&1`, "sh", entry.weId]);
         return true;
     }
 
