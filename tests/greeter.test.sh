@@ -62,7 +62,7 @@ if [ -x "$SESSION" ] && [ -x "$KIGAE" ]; then
   ln -s "$SESSION" "$T/home/.local/bin/kigae-session"
   ln -s "$KIGAE" "$T/home/.local/bin/kigae"
   KIGAE_QUICK=0 KIGAE_NO_SPLASH=1 greetd_run "$T/data/user-session.sh"
-  check 'grep -q "^.* start " "$T/home/.local/state/kigae/session.log"' "the real session loop starts and logs it"
+  check 'grep -qs "^.* start " "$T/home/.local/state/hyprswap/session.log" "$T/home/.local/state/kigae/session.log"' "the real session loop starts and logs it"
   check '[ "$(ran)" = start-hyprland ]' "the real session loop ran Hyprland once"
 else
   echo "greeter: kigae not installed, skipped the real session loop"
