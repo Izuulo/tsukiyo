@@ -1,6 +1,7 @@
 import QtQuick
 import Quickshell.Io
 import ".."
+import "../services"
 
 // Upscale a picture in place (scripts/upscale: Upscayl's digital-art model, 2× to 4×), from the
 // turned-over card. check() asks the script what it would do, for the card's confirm line;
@@ -61,14 +62,20 @@ QtObject {
     if (!it || !it.path || busy[it.path]) return
     if (previewMode) { toast("Preview mode: would upscale " + it.name); return }
     var path = it.path
+    var key = it.name
     _set("busy", path, true)
     toast("Upscaling " + it.name + "…")
-    _start([path], function(code, out, err) {
+    _start(["--key", key, path], function(code, out, err) {
       _set("busy", path, undefined)
       _set("notes", path, undefined)
       if (code === 0) {
         var p = out.split(" ")
         toast("Upscaled " + it.name + " to " + _x(p[1] || ""))
+        // the card's size line: the script told the daemon; measure again for this picker too
+        var db = FileMetadataService.metadataDb
+        delete db[key]
+        FileMetadataService.metadataDb = db
+        FileMetadataService.probeIfNeeded(key, path, "static")
         finished(path)
       } else {
         toast("Couldn't upscale: " + (err || "upscale exited with " + code))
