@@ -173,6 +173,7 @@ FocusScope {
     if (what === "toast") { toast(it.text); return }
     if (!it) return
     if (what === "favourite") { service.toggleFavourite(it.name, it.weId); return }
+    if (what === "upscale-check") { upscaler.check(it.path); return }
     flip.hide()
     scene.forceActiveFocus()
     if (what === "apply") applyItem(it, false, "card-flip")
@@ -181,6 +182,43 @@ FocusScope {
     else if (what === "steam") service.openSteamPage(it.weId)
     else if (what === "folder") openFolder(it)
     else if (what === "delete") deleteItem(it)
+    else if (what === "upscale") upscaler.run(it)
+    else if (what === "front" || what === "back") moveItem(it, what)
+  }
+
+  // ── custom order (sort "custom", see wallpaper/CustomOrder.qml): shift ←/→ moves the selected
+  //    wallpaper past its neighbour, shift Home/End and the card's buttons to the front / back ──
+  function moveItem(it, how) {
+    if (!it || !view || !model) return
+    if (service.sortMode !== "custom") {
+      toast("Sort by Custom (in the bar below) to arrange the wallpapers")
+      peekDock(2400)
+      return
+    }
+    var co = service.customOrder, key = co.keyOf(it), i = -1
+    for (var n = 0; n < model.count; n++) if (co.keyOf(model.get(n)) === key) { i = n; break }
+    if (i < 0) return
+    var anchor = "", after = how === "back" || how === "right"
+    if (how === "left" || how === "right") {
+      var j = how === "left" ? i - 1 : i + 1
+      if (j < 0 || j >= model.count) return
+      anchor = co.keyOf(model.get(j))
+    }
+    // the list is rebuilt at once; onModelUpdated keeps previewItem selected
+    previewTimer.stop()
+    previewItem = plain(model.get(i))
+    if (service.moveCustom(key, anchor, after) && view.currentIndex >= 0) {
+      _keepIndex = view.currentIndex
+      view.positionAt(view.currentIndex)
+    }
+  }
+  function moveSelected(how) { if (view && view.currentIndex >= 0) moveItem(plain(view.currentItem), how) }
+
+  // ── upscale a picture in place (the card's back; scripts/upscale) ──
+  Upscaler {
+    id: upscaler
+    previewMode: scene.previewMode
+    onToast: function(text) { scene.toast(text) }
   }
 
   // ── views (MinimalLogic.js VIEW_REGISTRY) ──
@@ -369,6 +407,11 @@ FocusScope {
     if (!ctrl && e.key === Qt.Key_P) { if (view && view.currentItem) peek = true; e.accepted = true; return }
     if ((e.key === Qt.Key_I && !ctrl) || e.key === Qt.Key_Menu) {
       flipCurrent()
+      e.accepted = true
+      return
+    }
+    if ((e.modifiers & Qt.ShiftModifier) && (k === "left" || k === "right" || k === "home" || k === "end")) {
+      moveSelected(k === "home" ? "front" : k === "end" ? "back" : k)
       e.accepted = true
       return
     }
@@ -618,6 +661,7 @@ FocusScope {
   readonly property bool dockAutoHide: cfg.dockAutoHide !== false
   property bool _dockPeek: false
   readonly property bool _dockHeld: bottomEdgeHover.hovered || dockHover.hovered || filterBar.searchFocused
+    || filterBar.menuOpen
   readonly property bool dockShown: !dockAutoHide || _dockPeek || _dockHeld
   on_DockHeldChanged: {
     if (_dockHeld) { dockHideTimer.stop(); _dockPeek = true }
@@ -851,6 +895,7 @@ FocusScope {
     z: 30
     colors: scene.colors
     service: scene.service
+    upscaler: upscaler
     onAction: function(what, it) { scene.cardAction(what, it) }
     onTagSearch: function(tag) {
       flip.hide()
@@ -990,7 +1035,8 @@ FocusScope {
     readonly property var groups: [
       ["Browse", [["← → ↑ ↓  /  h j k l", "move"], ["PgUp PgDn", "jump a screenful"], ["Home End", "first / last"],
                   ["↵  /  space", "apply"], ["ctrl ↵", "apply on chosen monitors"], ["p", "peek full screen"],
-                  ["i  /  menu", "turn the card over"]]],
+                  ["i  /  menu", "turn the card over"], ["shift ← →", "move it (sort: Custom)"],
+                  ["shift Home End", "move it to the front / back"]]],
       ["Search", [["/  /  ctrl F", "search names and tags"], ["arrows (while typing)", "keep browsing"],
                   ["↵ (while typing)", "apply the selection"], ["tab  /  esc", "leave the field"], ["ctrl X", "clear all filters"]]],
       ["Views", [["v", "views menu"], ["tab  /  shift tab", "next / previous view"], ["ctrl +  ctrl −", "bigger / smaller cards"],

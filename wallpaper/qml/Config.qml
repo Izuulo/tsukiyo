@@ -99,6 +99,20 @@ QtObject {
         onLoaded: config._yoakeColors = text().trim()
         onLoadFailed: config._yoakeColors = ""
     }
+    // yoake also names a command that reads and sets Noctalia's favourites (its wallsync: `CMD favourites`,
+    // `CMD favourite on|off ITEM...`); minimalUi.noctaliaFavourites makes the picker's favourites Noctalia's.
+    property string yoakeFavourites: ""
+    property var _yoakeFavMarker: FileView {
+        path: (Quickshell.env("XDG_RUNTIME_DIR") || "/tmp") + "/hypr/"
+            + (Quickshell.env("HYPRLAND_INSTANCE_SIGNATURE") || "none") + "/skwd-favourites"
+        watchChanges: true
+        onFileChanged: reload()
+        onLoaded: config.yoakeFavourites = text().trim()
+        onLoadFailed: config.yoakeFavourites = ""
+    }
+    readonly property bool noctaliaFavourites: yoakeFavourites !== "" && _data.minimalUi?.noctaliaFavourites === true
+    // the picker's sort ("custom": the order you arranged, see wallpaper/CustomOrder.qml)
+    readonly property string savedSort: _data.minimalUi?.sort ?? ""
     readonly property string selectorUi: Quickshell.env("SKWD_SELECTOR_UI") === "minimal" ? "minimal"
         : Quickshell.env("SKWD_SELECTOR_UI") === "classic" ? "classic" : minimalUi.selectorUi
     function resolvePath(path) { return _resolve(path) }

@@ -2,7 +2,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 
 // One-line search + filters that sits under every picker view, above the key hints:
-// search field, type chips, colour dots, favourites, and a reset when anything is on.
+// search field, type chips, colour dots, favourites, the sort, and a reset when anything is on.
 // Drives WallpaperSelectorService directly (same properties as FilterPanel).
 Item {
   id: fb
@@ -11,6 +11,7 @@ Item {
   property var service
   property bool backed: false          // own frosted pill (when the view has no card behind it)
   readonly property bool searchFocused: search.activeFocus
+  readonly property bool menuOpen: sortMenu.open      // the sort list (keeps the dock up)
   // Esc on an empty field / Tab: hand the keyboard back to the scene
   signal searchDone()
   // while typing: a browse key for the view, and ↵ (ctrl: pick monitors)
@@ -176,6 +177,13 @@ Item {
       icon: "\u{f02d1}"
       checked: fb.service ? fb.service.favouriteFilterActive : false
       onClicked: if (fb.service) fb.service.favouriteFilterActive = !fb.service.favouriteFilterActive
+    }
+
+    SortMenu {
+      id: sortMenu
+      anchors.verticalCenter: parent.verticalCenter
+      colors: fb.colors
+      service: fb.service
     }
 
     Chip {

@@ -54,3 +54,5 @@ FoldersView 1.0 FoldersView.qml
 ShelvesView 1.0 ShelvesView.qml
 TimelineView 1.0 TimelineView.qml
 SpectrumView 1.0 SpectrumView.qml
+SortMenu 1.0 SortMenu.qml
+Upscaler 1.0 Upscaler.qml

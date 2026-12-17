@@ -55,6 +55,22 @@ QtObject {
   property var weWebIds: ({})
   property bool _favouritesLoaded: false
 
+  // fork: the order you arranged (sortMode "custom", see CustomOrder.qml), and yoake's Noctalia favourites
+  property var customOrder: CustomOrder {
+    onKeysChanged: if (service.sortMode === "custom") service.updateFilteredModel(true)
+  }
+  property var noctaliaFavourites: NoctaliaFavourites { service: service }
+  function setSort(mode) {
+    if (mode === sortMode) return
+    sortMode = mode
+    Config.saveKey("minimalUi.sort", mode)
+    updateFilteredModel()
+  }
+  readonly property string _savedSort: Config.savedSort
+  on_SavedSortChanged: if (_savedSort !== "" && _savedSort !== sortMode) { sortMode = _savedSort; updateFilteredModel() }
+  // custom order: `key` to just before / after `anchorKey`, or to the front / back ("")
+  function moveCustom(key, anchorKey, after) { return customOrder.move(_wallpaperData, key, anchorKey, after) }
+
   // fork: anything added in the last day (a Wallhaven download, a file dropped in the
   // folder) comes first in every sort, newest first. In colour order a new picture
   // otherwise lands somewhere in the middle and the picker opens on the applied one.
@@ -340,6 +356,10 @@ QtObject {
 
     function _findInsertIndex(item) {
       var count = service.filteredModel.count
+      if (sortMode === "custom") {
+        for (var ci = 0; ci < count; ci++) if (service.customOrder.compare(item, service.filteredModel.get(ci)) < 0) return ci
+        return count
+      }
       // recent items lead the list, newest first; the rest follow in the sort order
       var i = 0
       if (service._isRecent(item)) {
@@ -458,7 +478,8 @@ QtObject {
       db[key] = true
     }
     favouritesDb = db
-    DaemonClient.setFavourite(key, !!db[key])
+    if (noctaliaFavourites.active) noctaliaFavourites.set(key, !!db[key])
+    else DaemonClient.setFavourite(key, !!db[key])
     if (favouriteFilterActive) updateFilteredModel()
   }
 
@@ -705,6 +726,8 @@ QtObject {
         if (a.applyCount !== b.applyCount) return b.applyCount - a.applyCount
         return b.mtime - a.mtime
       })
+    } else if (sortMode === "custom") {
+      customOrder.sort(items)
     } else {
       items.sort(function(a, b) {
         var hueA = a.hue === 99 ? 100 : a.hue
@@ -716,7 +739,7 @@ QtObject {
 
     var recent = [], rest = []
     for (var ri = 0; ri < items.length; ri++) (_isRecent(items[ri]) ? recent : rest).push(items[ri])
-    if (recent.length > 0) {
+    if (recent.length > 0 && sortMode !== "custom") {   // custom: new ones lead already, moved ones stay put
       recent.sort(function(a, b) { return b.mtime - a.mtime })
       items = recent.concat(rest)
     }
