@@ -263,6 +263,54 @@ ShellRoot {
     }
   }
 
+  // the order you arranged (sort "custom"): new ones first, newest first; moves write the whole order
+  function testCustomOrder(co, svc) {
+    if (!co) return
+    co._file.path = (Quickshell.env("XDG_RUNTIME_DIR") || "/tmp") + "/custom-order-test.json"
+    co.keys = []
+    var items = [{ name: "a", mtime: 1 }, { name: "b", mtime: 3 }, { name: "c", mtime: 2 }, { name: "x", weId: "9", mtime: 0 }]
+    function order(list) { return co.sort((list || items).slice()).map(co.keyOf) }
+    check("custom", eq(order(), ["b", "c", "a", "9"]), "nothing arranged: newest first, got " + JSON.stringify(order()))
+    co.move(items, "a", "", false)
+    check("custom", eq(order(), ["a", "b", "c", "9"]), "to the front, got " + JSON.stringify(order()))
+    co.move(items, "9", "b", false)
+    check("custom", eq(order(), ["a", "9", "b", "c"]), "before b, got " + JSON.stringify(order()))
+    co.move(items, "a", "c", true)
+    check("custom", eq(order(), ["9", "b", "c", "a"]), "after c, got " + JSON.stringify(order()))
+    co.move(items, "9", "", true)
+    check("custom", eq(order(), ["b", "c", "a", "9"]), "to the back, got " + JSON.stringify(order()))
+    check("custom", eq(order(items.concat([{ name: "n", mtime: 5 }])), ["n", "b", "c", "a", "9"]),
+      "a new wallpaper comes first")
+    check("custom", co.move(items, "zz", "", false) === false && co.move(items, "b", "zz", false) === false,
+      "unknown keys move nothing")
+    check("custom", eq(co.keys, ["b", "c", "a", "9"]), "a failed move keeps the order")
+    if (!svc) return
+    svc.customOrder._file.path = co._file.path
+    svc.customOrder.keys = ["c", "a"]
+    svc.sortMode = "custom"
+    svc._wallpaperData = [{ name: "a", thumb: "t", mtime: 1 }, { name: "c", thumb: "t", mtime: 2 },
+                          { name: "new", thumb: "t", mtime: Date.now() / 1000 }]
+    svc.updateFilteredModel(true)
+    svc.commitFilteredModel()
+    var got = []
+    for (var i = 0; i < svc.filteredModel.count; i++) got.push(svc.filteredModel.get(i).name)
+    check("custom", eq(got, ["new", "c", "a"]), "selector in custom order, got " + JSON.stringify(got))
+    check("custom", svc._daemonConn._findInsertIndex({ name: "z", mtime: 0 }) === 1,
+      "an unarranged wallpaper goes with the new ones (newest first), before the arranged")
+    svc.sortMode = "color"
+
+    // yoake's Noctalia favourites: its names (Workshop id, video file, picture path) -> favourite keys
+    svc._wallpaperData = [{ name: "a.webp", type: "static", path: "/tmp/wp/a.webp" },
+                          { name: "b.webp", type: "static", path: "/tmp/wp/b.webp" },
+                          { name: "Scene", type: "we", weId: "9", path: "" },
+                          { name: "clip.mp4", type: "video", path: "/v/clip.mp4", videoFile: "/v/clip.mp4" }]
+    svc.noctaliaFavourites._apply("9\n/tmp/wp/a.webp\n/v/clip.mp4\n/elsewhere/x.png\n")
+    check("noctalia-favs", eq(Object.keys(svc.favouritesDb).sort(), ["9", "a.webp", "clip.mp4"]),
+      "Noctalia's favourites as keys, got " + JSON.stringify(svc.favouritesDb))
+    check("noctalia-favs", svc.isFavourite("a.webp", "") && svc.isFavourite("Scene", "9") && !svc.isFavourite("b.webp", ""),
+      "isFavourite follows Noctalia's list")
+  }
+
   function testSelector(svc, analysis) {
     if (!svc) return
 
@@ -749,6 +797,10 @@ ShellRoot {
       scriptsDir: "/tmp", homeDir: "/tmp", wallpaperDir: "/tmp/wp", videoDir: "/tmp/vid",
       cacheBaseDir: "/tmp/cache", weDir: "/tmp/we", weAssetsDir: "/tmp/wea", showing: false
     }), S ? S.analysis : null)
+    testCustomOrder(comp("wallpaper/CustomOrder.qml", {}), comp("wallpaper/WallpaperSelectorService.qml", {
+      scriptsDir: "/tmp", homeDir: "/tmp", wallpaperDir: "/tmp/wp", videoDir: "/tmp/vid",
+      cacheBaseDir: "/tmp/cache", weDir: "/tmp/we", weAssetsDir: "/tmp/wea", showing: false
+    }))
 
     if (root.fails.length > 0) {
       console.error("QMLTEST FAIL (" + root.fails.length + " of " + root.checks + " checks):")

@@ -17,6 +17,7 @@ Item {
 
   property var colors
   property var service
+  property var upscaler                // Upscaler: the back's upscale button
   readonly property bool fx: GraphicsInfo.api !== GraphicsInfo.Software
 
   // "", "opening", "open", "closing"

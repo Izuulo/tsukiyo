@@ -28,7 +28,8 @@ Flickable {
     { v: "pop", t: "Pop", i: "\u{f0238}" },
     { v: "richness", t: "Colourful", i: "\u{f0b74}" },
     { v: "minimalist", t: "Minimal", i: "\u{f0764}" },
-    { v: "applied", t: "Most used", i: "\u{f04c5}" }
+    { v: "applied", t: "Most used", i: "\u{f04c5}" },
+    { v: "custom", t: "Custom", i: "\u{f04e1}" }
   ]
   readonly property var _folders: {
     var f = service ? (service.availableFolders || []) : []
@@ -143,9 +144,7 @@ Flickable {
           text: modelData.t
           checked: fp.service ? fp.service.sortMode === modelData.v : false
           onClicked: {
-            if (!fp.service || fp.service.sortMode === modelData.v) return
-            fp.service.sortMode = modelData.v
-            fp.service.updateFilteredModel()
+            if (fp.service) fp.service.setSort(modelData.v)
           }
         }
       }

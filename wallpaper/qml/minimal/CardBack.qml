@@ -17,9 +17,23 @@ Item {
 
   property bool editing: false
   property bool confirmDelete: false
+  property bool confirmUpscale: false
   property string hoverLabel: ""
 
-  function reset() { tagInput.focus = false; editing = false; confirmDelete = false; hoverLabel = ""; tagInput.text = "" }
+  function reset() { tagInput.focus = false; editing = false; confirmDelete = false; confirmUpscale = false; hoverLabel = ""; tagInput.text = "" }
+
+  // upscale (pictures): the first click asks the script what it would do, the second does it
+  readonly property var _up: flip ? flip.upscaler : null
+  readonly property bool canUpscale: !!_up && !!it && it.type === "static"
+  readonly property bool upscaling: canUpscale && _up.busy[it.path] === true
+  readonly property var upNote: canUpscale ? (_up.notes[it.path] || null) : null
+  readonly property bool customSort: !!flip && !!flip.service && flip.service.sortMode === "custom"
+  readonly property string statusText: confirmDelete ? "Click again to delete permanently"
+    : upscaling ? "Upscaling…"
+    : confirmUpscale ? (!upNote ? "Checking…" : upNote.ok ? "Click again to upscale  " + upNote.text : upNote.text)
+    : hoverLabel
+  readonly property color statusColor: confirmDelete || (confirmUpscale && upNote && !upNote.ok) ? danger
+    : confirmUpscale || upscaling ? accent : dimText
 
   readonly property color textCol: colors ? colors.surfaceText : "#e4e4e6"
   readonly property color dimText: colors ? colors.alpha(colors.surfaceText, 0.66) : "#a8a8ab"
@@ -257,9 +271,9 @@ Item {
         anchors.right: actionRow.left; anchors.rightMargin: 10
         anchors.verticalCenter: parent.verticalCenter
         visible: !cb.hex
-        text: cb.confirmDelete ? "Click again to delete permanently" : cb.hoverLabel
+        text: cb.statusText
         font.family: cb.font; font.pixelSize: 12
-        color: cb.confirmDelete ? cb.danger : cb.dimText
+        color: cb.statusColor
         elide: Text.ElideRight
       }
 
@@ -283,6 +297,26 @@ Item {
           onClicked: cb.flip.action("effects", cb.it)
         }
         IconButton {
+          visible: cb.canUpscale
+          icon: "\u{f0a68}"; label: cb.upscaling ? "Upscaling…" : "Upscale (Upscayl, in place)…"
+          filled: cb.confirmUpscale && !!cb.upNote && cb.upNote.ok
+          onClicked: {
+            if (cb.upscaling) return
+            if (!cb.confirmUpscale) { cb.confirmUpscale = true; cb.confirmDelete = false; cb.flip.action("upscale-check", cb.it); return }
+            if (cb.upNote && cb.upNote.ok) cb.flip.action("upscale", cb.it)
+          }
+        }
+        IconButton {
+          visible: cb.customSort
+          icon: "\u{f0600}"; label: "Move to the front"
+          onClicked: cb.flip.action("front", cb.it)
+        }
+        IconButton {
+          visible: cb.customSort
+          icon: "\u{f0601}"; label: "Move to the back"
+          onClicked: cb.flip.action("back", cb.it)
+        }
+        IconButton {
           visible: cb.it && !!cb.it.weId
           icon: "\u{f04d3}"; label: "Open Steam page"
           onClicked: cb.flip.action("steam", cb.it)
@@ -295,7 +329,7 @@ Item {
           icon: "\u{f0a7a}"; label: "Delete permanently…"; tint: cb.danger
           armed: cb.confirmDelete
           onClicked: {
-            if (!cb.confirmDelete) { cb.confirmDelete = true; return }
+            if (!cb.confirmDelete) { cb.confirmDelete = true; cb.confirmUpscale = false; return }
             cb.flip.action("delete", cb.it)
           }
         }
@@ -309,9 +343,9 @@ Item {
       anchors.horizontalCenter: parent.horizontalCenter
       width: parent.width
       horizontalAlignment: Text.AlignHCenter
-      text: cb.confirmDelete ? "Click again to delete permanently" : cb.hoverLabel
+      text: cb.statusText
       font.family: cb.font; font.pixelSize: 11
-      color: cb.confirmDelete ? cb.danger : cb.dimText
+      color: cb.statusColor
       elide: Text.ElideRight
     }
   }
