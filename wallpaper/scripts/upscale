@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# upscale [--check] FILE
+# upscale [--check] [--key KEY] FILE
 #
 # Upscales a wallpaper picture in place with Upscayl (upscayl-ncnn, AUR upscayl-bin), the way the library was
 # upscaled before: the digital-art-4x model, a whole factor that brings the short side to at least 2560 px (2× to
@@ -14,6 +14,8 @@
 # Noctalia's wallpaper folder.
 #
 #   --check   print "FACTOR WxH W'xH'" and exit 0, or print why not and exit 1 (nothing is changed)
+#   --key     skwd-daemon's key for the picture (default: the file's name): its stored size and file size are
+#             updated, or the picker's card keeps showing the old ones
 #
 # Exit 0 on success, printing "WxH W'xH'". On failure the reason goes to stderr (the picker shows it).
 # Environment: UPSCAYL_MODELS (/usr/share/upscayl/models), UPSCAYL_GPU (0), UPSCAYL_MODEL (digital-art-4x).
@@ -22,9 +24,16 @@ set -uo pipefail
 die() { printf '%s\n' "$*" >&2; exit 1; }
 
 check=0
-if [ "${1:-}" = "--check" ]; then check=1; shift; fi
+key=""
+while [ $# -gt 1 ]; do
+  case "$1" in
+    --check) check=1; shift ;;
+    --key) key=$2; shift 2 ;;
+    *) break ;;
+  esac
+done
 f=${1:-}
-[ -n "$f" ] || die "usage: upscale [--check] FILE"
+[ -n "$f" ] || die "usage: upscale [--check] [--key KEY] FILE"
 [ -f "$f" ] || die "Not a file: $f"
 
 case "${f,,}" in
@@ -74,6 +83,21 @@ mkdir -p "$keep" && cp -p -- "$f" "$keep/$(basename -- "$f")" || die "Couldn't k
 touch -r "$f" "$tmp/stamp"
 cp -- "$tmp/new.$ext" "$f" || die "Couldn't replace the picture"
 touch -r "$tmp/stamp" "$f"
+
+# skwd-daemon keeps each wallpaper's size and file size (the card's info line); best effort
+sock="${XDG_RUNTIME_DIR:-/tmp}/skwd/daemon.sock"
+if [ -S "$sock" ]; then
+  python3 -I - "$sock" "${key:-$(basename -- "$f")}" "$(stat -c %s -- "$f")" "${size%x*}" "${size#*x}" <<'PY' >/dev/null 2>&1 || true
+import json, socket, sys
+sock, key, size, w, h = sys.argv[1:]
+s = socket.socket(socket.AF_UNIX)
+s.settimeout(3)
+s.connect(sock)
+s.sendall((json.dumps({"method": "wall.update_metadata", "id": 1,
+                       "params": {"key": key, "filesize": int(size), "width": int(w), "height": int(h)}}) + "\n").encode())
+s.recv(4096)
+PY
+fi
 
 # Noctalia: show the new pixels where it shows this picture
 if command -v noctalia >/dev/null && noctalia msg wallpaper-get >/dev/null 2>&1; then
