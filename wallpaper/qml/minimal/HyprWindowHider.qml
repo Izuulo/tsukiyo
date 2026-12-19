@@ -186,8 +186,13 @@ Item {
         hider._restoreLua = lua
         hider._hidden = true
         if (/^\d+$/.test(hider._qsPid)) {
+          // in a systemd scope of its own: the picker runs inside skwd-daemon.service, and restarting that
+          // (Steam quitting does) would kill this watcher along with the picker, leaving the windows hidden and
+          // the keys caught in the skwd-wall submap
           Quickshell.execDetached(["sh", "-c",
-            'tail --pid="$1" -s 0.2 -f /dev/null 2>/dev/null; hyprctl repl "$2" >/dev/null 2>&1',
+            'w=\'tail --pid="$1" -s 0.2 -f /dev/null 2>/dev/null; hyprctl repl "$2" >/dev/null 2>&1\'; '
+            + 'command -v systemd-run >/dev/null && exec systemd-run --user --scope --quiet --collect -- sh -c "$w" "$0" "$1" "$2"; '
+            + 'exec sh -c "$w" "$0" "$1" "$2"',
             "skwd-wall-restore", hider._qsPid, lua])
         }
         // closed again before hyprctl answered
