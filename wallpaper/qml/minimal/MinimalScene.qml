@@ -175,6 +175,10 @@ FocusScope {
     if (!it) return
     if (what === "favourite") { service.toggleFavourite(it.name, it.weId); return }
     if (what === "upscale-check") { upscaler.check(it.path); return }
+    // widen / upscale run for a while in the background (the bar shows their progress, a notification says when
+    // they're done): close the picker, which hides every window behind empty workspaces and takes the keys
+    if (what === "close") { flip.hide(); closeRequested(); return }
+    if (what === "upscale") { flip.hide(); upscaler.runDetached(it); closeRequested(); return }
     flip.hide()
     scene.forceActiveFocus()
     if (what === "apply") applyItem(it, false, "card-flip")
@@ -183,7 +187,6 @@ FocusScope {
     else if (what === "steam") service.openSteamPage(it.weId)
     else if (what === "folder") openFolder(it)
     else if (what === "delete") deleteItem(it)
-    else if (what === "upscale") upscaler.run(it)
     else if (what === "front" || what === "back") moveItem(it, what)
   }
 

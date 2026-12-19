@@ -79,7 +79,7 @@ Item {
     if (!widenNote || !widenNote.ok) return
     Quickshell.execDetached([Config.yoakeWiden, "widen", it.path])
     flip.action("toast", { text: "Widening " + it.name + "… the bar shows its progress (about 30 s)" })
-    flip.action("dismiss", it)        // closes the card; the picker isn't needed while it runs
+    flip.action("close", it)          // closes the picker too: it isn't needed while it runs
   }
   readonly property bool customSort: !!flip && !!flip.service && flip.service.sortMode === "custom"
   readonly property string statusText: confirmDelete ? "Click again to delete permanently"
