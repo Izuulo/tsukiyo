@@ -80,8 +80,17 @@ themed_clock() {
     ) &
     watcher=$!
   fi
+  # resizing makes tty-clock re-init ncurses, which sends terminfo's oc (kitty: OSC 104 = reset every colour).
+  # Background jobs share the clock's process group, so this one gets SIGWINCH too and repaints after the redraw.
+  local resizer
+  (
+    trap 'sleep 0.15; clock_paint; sleep 0.4; clock_paint' WINCH
+    while :; do sleep 60 & wait $!; done
+  ) &
+  resizer=$!
   tty-clock -c -s -b -C 7
-  [[ -n $watcher ]] && pkill -P "$watcher" 2>/dev/null; [[ -n $watcher ]] && kill "$watcher" 2>/dev/null
+  local p
+  for p in $watcher $resizer; do pkill -P "$p" 2>/dev/null; kill "$p" 2>/dev/null; done
   clock_unpaint
 }
 

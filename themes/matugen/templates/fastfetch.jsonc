@@ -26,6 +26,7 @@
     { "type": "wm",       "key": "  wm",     "format": "{pretty-name}" },
     { "type": "shell",    "key": "  shell",  "format": "{pretty-name}" },
     { "type": "uptime",   "key": "  up" },
+    { "type": "command",  "key": "󰃭  age",    "text": "echo $(( ($(date +%s) - $(stat -c %W /)) / 86400 )) days" },
     { "type": "packages", "key": "  pkgs",   "format": "{all}" },
     { "type": "custom", "format": "\u001b[90m──────────────────────────" },
     { "type": "cpu",      "key": "  cpu",    "format": "{name}" },

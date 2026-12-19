@@ -38,9 +38,10 @@ input_path  = "~/.config/matugen/templates/cava-config"
 output_path = "~/.config/cava/config"
 post_hook   = "pkill -USR2 -x cava || true"
 
-[templates.starship]
-input_path  = "~/.config/matugen/templates/starship.toml"
-output_path = "~/.config/starship.toml"
+# Disabled: it overwrote Caelestia's own starship prompt (~/.config/starship.toml) with a plain one.
+# [templates.starship]
+# input_path  = "~/.config/matugen/templates/starship.toml"
+# output_path = "~/.config/starship.toml"
 
 [templates.rofi]
 input_path  = "~/.config/matugen/templates/rofi-colors.rasi"

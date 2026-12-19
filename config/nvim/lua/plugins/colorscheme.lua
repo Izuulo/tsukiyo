@@ -26,7 +26,36 @@ local SCHEME_DIR = vim.fn.expand("~/.local/state/caelestia")
 local SCHEME = SCHEME_DIR .. "/scheme.json"
 local KEYS = { "base", "mantle", "crust", "surface0", "surface1", "surface2", "overlay0", "overlay1", "overlay2", "subtext0", "subtext1", "text" }
 
+-- Noctalia desktop (yoake profile: kitty's CAELESTIA_KITTY points into ~/.config/noctalia): Caelestia's scheme.json
+-- is stale there (it can still hold a light scheme from an earlier session), so follow Noctalia's palette instead,
+-- which yoake renders (matugen colour names) to ~/.local/state/yoake/skwd-colors.json.
+local NOCTALIA_DIR = vim.fn.expand("~/.local/state/yoake")
+local NOCTALIA = NOCTALIA_DIR .. "/skwd-colors.json"
+
+local function in_noctalia()
+  return (os.getenv("CAELESTIA_KITTY") or ""):find("noctalia", 1, true) ~= nil
+end
+
+local function noctalia_palette()
+  if not in_noctalia() then return nil end
+  local f = io.open(NOCTALIA, "r")
+  if not f then return nil end
+  local raw = f:read("*a")
+  f:close()
+  local ok, m = pcall(vim.json.decode, raw)
+  if not ok or type(m) ~= "table" or not m.surface or not m.on_surface or not m.primary then return nil end
+  return {
+    base = m.surface, mantle = m.surface_container or m.surface, crust = m.surface,
+    surface0 = m.surface_container_high or m.surface_variant, surface1 = m.surface_variant, surface2 = m.outline,
+    overlay0 = m.outline, overlay1 = m.outline, overlay2 = m.on_surface_variant,
+    subtext0 = m.on_surface_variant, subtext1 = m.on_surface_variant, text = m.on_surface,
+    primary = m.primary,
+  }
+end
+
 local function caelestia_palette()
+  local n = noctalia_palette()
+  if n then return n end
   local f = io.open(SCHEME, "r")
   if not f then return nil end
   local raw = f:read("*a")
@@ -91,6 +120,7 @@ end
 local function caelestia_term_colors()
   local k = os.getenv("CAELESTIA_KITTY")
   if not k or k == "" or k == "/dev/null" or #vim.api.nvim_list_uis() == 0 then return end
+  if in_noctalia() then return end -- kitty renders Noctalia's colours itself; sequences.txt is Caelestia's (stale)
   local f = io.open(SCHEME_DIR .. "/sequences.txt", "r")
   if not f then return end
   local raw = f:read("*a")
@@ -123,14 +153,17 @@ return {
       vim.api.nvim_create_autocmd("UIEnter", { callback = caelestia_term_colors })
       -- re-theme live when Caelestia rewrites scheme.json (watch the directory: the file is replaced, not edited)
       local timer = vim.uv.new_timer()
-      local watcher = vim.uv.new_fs_event()
-      if watcher then
-        watcher:start(SCHEME_DIR, {}, function(_, name)
-          if name ~= "scheme.json" then return end
-          timer:stop()
-          timer:start(150, 0, vim.schedule_wrap(function() _G.MatugenReload() end))
-        end)
+      local function watch(dir, file)
+        local watcher = vim.uv.new_fs_event()
+        if watcher then
+          watcher:start(dir, {}, function(_, name)
+            if name ~= file then return end
+            timer:stop()
+            timer:start(150, 0, vim.schedule_wrap(function() _G.MatugenReload() end))
+          end)
+        end
       end
+      watch(in_noctalia() and NOCTALIA_DIR or SCHEME_DIR, in_noctalia() and "skwd-colors.json" or "scheme.json")
     end,
   },
   { "LazyVim/LazyVim", opts = { colorscheme = "catppuccin" } },
