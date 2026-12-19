@@ -375,10 +375,10 @@ WallView {
               radius: v.cardRadius
               color: v.colors ? v.colors.alpha(v.colors.surfaceContainerHigh, 0.9) : "#2a2a2b"
             }
-            Image {
+            WallThumb {
               id: img
               anchors.fill: parent
-              source: cell.m && cell.m.thumb ? ImageService.fileUrl(cell.m.thumb) : ""
+              item: cell.m
               fillMode: Image.PreserveAspectCrop
               asynchronous: true
               cache: false

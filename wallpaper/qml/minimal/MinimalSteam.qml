@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Effects
+import QtQuick.Window
 import ".."
 import "../services"
 
@@ -410,6 +411,26 @@ Item {
             // a dropped connection shouldn't leave a blank card forever
             onStatusChanged: if (status === Image.Error && _tries < 2) { _tries++; _blank = true; retryImg.start() }
             Timer { id: retryImg; interval: 1200; onTriggered: img._blank = false }
+            // the Workshop's own preview at full size (the cached copy is 480 px) once the cursor
+            // rests on the card or the card is bigger than that; it stays once it has loaded
+            Image {
+              id: imgHi
+              anchors.fill: parent
+              readonly property real dpr: Screen.devicePixelRatio > 0 ? Screen.devicePixelRatio : 1
+              property bool want: false
+              source: want && cell.wp && HiRes.enabled ? cell.wp.previewUrl : ""
+              fillMode: Image.PreserveAspectCrop
+              asynchronous: true
+              sourceSize.width: Math.min(3840, Math.ceil(parent.width * dpr * 1.25 / 128) * 128)
+              sourceSize.height: Math.min(2160, Math.ceil(parent.height * dpr * 1.25 / 128) * 128)
+              opacity: status === Image.Ready ? 1 : 0
+              Behavior on opacity { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
+              Timer {
+                interval: 350
+                running: !imgHi.want && (cellHover.hovered || img.width * imgHi.dpr > 500)
+                onTriggered: imgHi.want = true
+              }
+            }
           }
           // title on a soft gradient
           Rectangle {

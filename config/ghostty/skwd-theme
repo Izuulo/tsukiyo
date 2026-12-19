@@ -1,26 +1,26 @@
-foreground = #eae1db
-background = #16130f
-selection-foreground = #452b04
-selection-background = #ebbf8c
-cursor-color = #ebbf8c
-cursor-text = #452b04
+foreground = #ebdfe5
+background = #171216
+selection-foreground = #54164e
+selection-background = #feaced
+cursor-color = #feaced
+cursor-text = #54164e
 
-palette = 0=#16130f
+palette = 0=#171216
 palette = 1=#ffb4ab
-palette = 2=#ebbf8c
-palette = 3=#a9cbe6
-palette = 4=#ebbf8c
-palette = 5=#a9cbe6
-palette = 6=#7495ae
-palette = 7=#eae1db
+palette = 2=#feaced
+palette = 3=#ffb3af
+palette = 4=#feaced
+palette = 5=#ffb3af
+palette = 6=#a34a48
+palette = 7=#ebdfe5
 
-palette = 8=#9b8f82
+palette = 8=#9c8c96
 palette = 9=#ffb4ab
-palette = 10=#ebbf8c
-palette = 11=#a9cbe6
-palette = 12=#ebbf8c
-palette = 13=#a9cbe6
-palette = 14=#7495ae
-palette = 15=#eae1db
+palette = 10=#feaced
+palette = 11=#ffb3af
+palette = 12=#feaced
+palette = 13=#ffb3af
+palette = 14=#a34a48
+palette = 15=#ebdfe5
 
 background-opacity = 0.85

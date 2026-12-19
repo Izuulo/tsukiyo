@@ -225,10 +225,10 @@ WallView {
             visible: !sv.fx
             layer.enabled: sv.fx
             layer.smooth: true
-            Image {
+            WallThumb {
               id: img
               anchors.fill: parent
-              source: slot.item && slot.item.thumb ? ImageService.fileUrl(slot.item.thumb) : ""
+              item: slot.item
               fillMode: Image.PreserveAspectCrop
               asynchronous: true
               smooth: true

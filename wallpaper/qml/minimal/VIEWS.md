@@ -61,6 +61,10 @@ Rules the existing views follow:
 - Keyboard first: the arrow that points at a card moves to it. Two-axis layouts use ↑↓ for the
   second axis; page keys jump about a screenful; holding a key stays smooth (animate from the
   running animation's target). `navHint` says what the keys do.
+- Draw a card's picture with `WallThumb { item: model }`, not a bare `Image` of `thumb`: the
+  640×360 thumbnail shows at once and, on a card bigger than that, the full picture (or a
+  full-size still of a video / scene, `HiRes` + `wallfx stills`) fades in decoded at the card's
+  pixel size. Settings → Picker → Full-resolution previews turns it off.
 - Tag each card's MouseArea with `objectName: "card-" + index`, so `cardRect()` (card flip) finds it.
 - Hover selects through `hoverSelect(area, x, y, idx)`. Set `busy` while you animate a scroll.
 - Draw the applied wallpaper with a tertiary ring, the selected one with a primary ring, and
@@ -98,7 +102,7 @@ WallView {
       required property int index
       required property var model
       // place the card from index - v.currentIndex, read v.opt("cards", 7) ...
-      Image { anchors.fill: parent; source: parent.model.thumb ? ImageService.fileUrl(parent.model.thumb) : ""; asynchronous: true; sourceSize.width: 640 }
+      WallThumb { anchors.fill: parent; item: parent.model }   // thumbnail at once, full size when the card is big
       MouseArea { objectName: "card-" + parent.index; anchors.fill: parent
                   acceptedButtons: Qt.LeftButton | Qt.RightButton
                   onClicked: function(m) { v.click(this, m, parent.index) } }

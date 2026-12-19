@@ -4,6 +4,8 @@
 // can be unit-tested in tests/qs/shell.qml.
 
 var DEFAULT_COLORS_FILE = "~/.config/quickshell/lockscreen/colors.json"
+var ACCENTS = ["white", "matugen", "caelestia"]
+var CAELESTIA_SCHEME_FILE = "~/.local/state/caelestia/scheme.json"
 
 function _bool(v, def) { return typeof v === "boolean" ? v : def }
 
@@ -236,7 +238,12 @@ function normalizeConfig(data) {
     waitForTransition: _bool(m.waitForTransition, false),
     // "white": fixed neutral palette, translucent white highlights (default)
     // "matugen": follow the wallpaper's matugen palette (colorsFile)
-    accent: m.accent === "matugen" ? "matugen" : "white",
+    // "caelestia": follow the Caelestia shell's current scheme (what the Alt+X strip uses)
+    accent: ACCENTS.indexOf(m.accent) >= 0 ? m.accent : "white",
+    // the Folders view adds smart folders (characters, franchises, scenery) built from the tags
+    smartFolders: _bool(m.smartFolders, true),
+    // big cards load the full picture (or a full-size still of a video / scene) instead of the 640×360 thumbnail
+    hiresPreviews: _bool(m.hiresPreviews, true),
     // Hyprland: while open, switch to a "skwd-wall" submap that only holds the picker's
     // toggle keys, so workspace and other compositor keybinds can't act behind it
     blockKeybinds: _bool(m.blockKeybinds, true),
@@ -274,6 +281,38 @@ var _COLOR_MAP = [
   ["backgroundText", ["on_background", "on_surface"]],
   ["shadow", ["shadow"]]
 ]
+
+// Caelestia's scheme.json ({colours: {primary: "8aa9f9", onPrimary: ...}}, camelCase, no #)
+// -> the same property names. Also takes the colours object itself.
+var _CAELESTIA_MAP = [
+  ["primary", "primary"], ["primaryText", "onPrimary"], ["primaryForeground", "onPrimary"],
+  ["primaryContainer", "primaryContainer"], ["primaryContainerText", "onPrimaryContainer"],
+  ["secondary", "secondary"], ["secondaryText", "onSecondary"],
+  ["secondaryContainer", "secondaryContainer"], ["secondaryContainerText", "onSecondaryContainer"],
+  ["tertiary", "tertiary"], ["tertiaryText", "onTertiary"],
+  ["tertiaryContainer", "tertiaryContainer"], ["tertiaryContainerText", "onTertiaryContainer"],
+  ["surface", "surface"], ["surfaceText", "onSurface"],
+  ["surfaceVariant", "surfaceVariant"], ["surfaceVariantText", "onSurfaceVariant"],
+  ["surfaceContainer", "surfaceContainer"], ["surfaceContainerHigh", "surfaceContainerHigh"],
+  ["background", "background"], ["backgroundText", "onBackground"],
+  ["error", "error"], ["errorText", "onError"],
+  ["errorContainer", "errorContainer"], ["errorContainerText", "onErrorContainer"],
+  ["outline", "outline"], ["shadow", "shadow"],
+  ["inverseSurface", "inverseSurface"], ["inverseSurfaceText", "inverseOnSurface"],
+  ["inversePrimary", "inversePrimary"]
+]
+
+function mapCaelestia(json) {
+  var out = {}
+  if (!json || typeof json !== "object") return out
+  var c = (json.colours && typeof json.colours === "object") ? json.colours : json
+  for (var i = 0; i < _CAELESTIA_MAP.length; i++) {
+    var v = c[_CAELESTIA_MAP[i][1]]
+    if (typeof v !== "string" || !/^#?[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$/.test(v)) continue
+    out[_CAELESTIA_MAP[i][0]] = v.charAt(0) === "#" ? v : "#" + v
+  }
+  return out
+}
 
 function mapMatugen(json) {
   var out = {}

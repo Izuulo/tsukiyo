@@ -730,7 +730,45 @@ ShellRoot {
     check("minimal", r2.indexOf("steam") === -1 && r2.indexOf("settings") !== -1, "disabled item hidden got " + JSON.stringify(r2))
   }
 
-  function testMatugenColors(mc) {
+  function testSmartFolders(SF) {
+    if (!SF) { root.fails.push("smart: SmartFolders.js not loaded"); return }
+    var cats = {
+      "makima (chainsaw man)": { c: "Characters", a: [] },
+      "chainsaw man": { c: "Series", a: ["csm"] },
+      "jujutsu kaisen": { c: "Series", a: ["jjk"] },
+      "satoru gojo": { c: "Characters", a: ["gojo satoru"] },
+      "anime girls": { c: "Characters", a: [] },
+      "fern (sousou no frieren)": { c: "Characters", a: [] }
+    }
+    var items = [
+      { key: "a", tags: ["makima (chainsaw man)", "anime girls"], text: "wallhaven-a.webp" },
+      { key: "b", tags: ["woman", "red hair"], text: "123 Makima Bloody" },              // a scene, by its title
+      { key: "c", tags: ["mountain", "clouds"], text: "456 JJK - Scenery" },             // alias in a title
+      { key: "d", tags: ["satoru gojo", "jujutsu kaisen"], text: "wallhaven-d.webp" },
+      { key: "e", tags: ["Satoru Gojo"], text: "789 Gojo Satoru edit" },
+      { key: "f", tags: ["fern", "plant", "leaf"], text: "Dark Leaf Plant" },            // a fern, not Fern
+      { key: "g", tags: ["fern (sousou no frieren)"], text: "" },
+      { key: "h", tags: ["landscapes", "hills"], text: "Animated Forest Snow 4k" }
+    ]
+    var out = SF.build(items, cats, 2)
+    var by = {}
+    out.forEach(function(f) { by[f.id] = Object.keys(f.keys).sort().join(",") })
+    check("smart", by["char:makima (chainsaw man)"] === "a,b", "makima by tag and title got " + by["char:makima (chainsaw man)"])
+    check("smart", by["fr:chainsaw man"] === "a,b", "a character counts for its franchise got " + by["fr:chainsaw man"])
+    check("smart", by["fr:jujutsu kaisen"] === "c,d,e", "jjk alias in a title, gojo's franchise by company got " + by["fr:jujutsu kaisen"])
+    check("smart", by["char:satoru gojo"] === "d,e", "gojo got " + by["char:satoru gojo"])
+    check("smart", by["char:anime girls"] === undefined, "generic Characters tags are no folder")
+    check("smart", by["char:fern (sousou no frieren)"] === undefined, "the fern plant isn't Fern (one wallpaper left: no folder)")
+    check("smart", by["theme:landscape"] === "c,h", "landscapes from tags (plural) got " + by["theme:landscape"])
+    check("smart", by["theme:winter"] === undefined, "one-wallpaper themes are no folder")
+    check("smart", by["theme:nature"] === "f,h", "nature from tags and a title word got " + by["theme:nature"])
+    var one = SF.build(items, cats, 1)
+    check("smart", one.some(function(f) { return f.id === "theme:winter" }), "a title word finds a theme (snow)")
+    check("smart", out[0].kind === "franchise" && out[out.length - 1].kind === "theme", "franchises, characters, then themes")
+    check("smart", SF.build([], {}, 2).length === 0, "empty library -> no folders")
+  }
+
+  function testMatugenColors(mc, ML) {
     if (!mc) return
     check("matugen", Qt.colorEqual(mc.primary, "#f2f2f2"), "fallback primary is white, got " + mc.primary)
     mc.followMatugen = false
@@ -744,6 +782,19 @@ ShellRoot {
     check("matugen", Qt.colorEqual(mc.backgroundText, "#eeeeee"), "backgroundText follows")
     mc.applyText("not json")
     check("matugen", Qt.colorEqual(mc.primary, "#112233"), "bad json keeps colours")
+    // Caelestia's scheme.json: camelCase keys, hex without #
+    mc.followMatugen = false
+    mc.followCaelestia = true
+    mc.applyText('{"name":"dynamic","mode":"light","colours":{"primary":"8aa9f9","onSurface":"2f323a","surfaceContainerHigh":"e6e8f1","bogus":"zz"}}')
+    check("caelestia", Qt.colorEqual(mc.primary, "#8aa9f9"), "primary from the Caelestia scheme got " + mc.primary)
+    check("caelestia", Qt.colorEqual(mc.surfaceText, "#2f323a"), "surfaceText from onSurface")
+    check("caelestia", Qt.colorEqual(mc.surfaceVariant, "#e6e8f1"), "surfaceVariant falls back to container_high")
+    check("caelestia", Qt.colorEqual(mc.outline, "#7a7a7e"), "missing keys keep the neutral default")
+    mc.followCaelestia = false
+    mc.applyMap({})
+    check("caelestia", Qt.colorEqual(mc.primary, "#f2f2f2"), "an empty palette goes back to white")
+    check("caelestia", ML.normalizeConfig({ minimalUi: { accent: "caelestia" } }).accent === "caelestia", "accent caelestia kept")
+    check("caelestia", ML.normalizeConfig({ minimalUi: { accent: "nope" } }).accent === "white", "unknown accent -> white")
   }
 
   Component.onCompleted: {
@@ -781,7 +832,13 @@ ShellRoot {
         root, "file://" + qmlDir + "/__minimal.qml").lib
     } catch (e) { root.fails.push("LOAD minimal/MinimalLogic.js: " + e) }
     testMinimalLogic(ML)
-    testMatugenColors(comp("minimal/MatugenColors.qml", { filePath: "" }))
+    var SFL = null
+    try {
+      SFL = Qt.createQmlObject('import QtQuick\nimport "minimal/SmartFolders.js" as SF\nQtObject { property var lib: SF }',
+        root, "file://" + qmlDir + "/__smart.qml").lib
+    } catch (e) { root.fails.push("LOAD minimal/SmartFolders.js: " + e) }
+    testSmartFolders(SFL)
+    testMatugenColors(comp("minimal/MatugenColors.qml", { filePath: "" }), ML)
     testColor(S ? S.color : null)
     testImage(S ? S.image : null)
     testMeta(S ? S.meta : null)

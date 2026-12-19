@@ -34,7 +34,7 @@ html, body {
 
 
 .main-view-container {
-  background: rgba(22, 19, 15, 0.85) !important;
+  background: rgba(23, 18, 22, 0.85) !important;
 }
 
 .main-view-container__scroll-node,
@@ -44,11 +44,11 @@ html, body {
 
 
 .Root__nav-bar {
-  background: rgba(35, 31, 27, 0.80) !important;
+  background: rgba(36, 30, 34, 0.80) !important;
 }
 
 .main-yourLibraryX-entryPoints {
-  background: rgba(35, 31, 27, 0.80) !important;
+  background: rgba(36, 30, 34, 0.80) !important;
 }
 
 .main-yourLibraryX-libraryContainer {
@@ -57,7 +57,7 @@ html, body {
 
 
 .Root__now-playing-bar {
-  background: rgba(31, 27, 23, 0.90) !important;
+  background: rgba(32, 26, 30, 0.90) !important;
 }
 
 .main-nowPlayingBar-nowPlayingBar {
@@ -79,7 +79,7 @@ html, body {
 
 
 .Root__right-sidebar {
-  background: rgba(35, 31, 27, 0.80) !important;
+  background: rgba(36, 30, 34, 0.80) !important;
 }
 
 
@@ -155,43 +155,43 @@ html, body {
 
 
 .main-card-card {
-  background: rgba(45, 41, 37, 0.60) !important;
+  background: rgba(47, 40, 44, 0.60) !important;
   border-radius: var(--border-radius-cards) !important;
   backdrop-filter: blur(10px);
 }
 
 .main-card-card:hover {
-  background: rgba(56, 52, 48, 0.75) !important;
+  background: rgba(58, 51, 55, 0.75) !important;
 }
 
 
 .view-homeShortcutsGrid-shortcut {
-  background: rgba(45, 41, 37, 0.60) !important;
+  background: rgba(47, 40, 44, 0.60) !important;
   border-radius: var(--border-radius-cards) !important;
   backdrop-filter: blur(10px);
 }
 
 .view-homeShortcutsGrid-shortcut:hover {
-  background: rgba(56, 52, 48, 0.75) !important;
+  background: rgba(58, 51, 55, 0.75) !important;
 }
 
 
 .main-trackList-trackListRow:hover {
-  background: rgba(56, 52, 48, 0.40) !important;
+  background: rgba(58, 51, 55, 0.40) !important;
 }
 
 .main-trackList-trackListRow.main-trackList-selected {
-  background: rgba(235, 191, 140, 0.85) !important;
+  background: rgba(254, 172, 237, 0.85) !important;
 }
 
 .main-trackList-trackListRow.main-trackList-selected span,
 .main-trackList-trackListRow.main-trackList-selected a {
-  color: #000000 !important;
+  color: #ffffff !important;
 }
 
 
 .main-trackList-trackListHeaderStuck {
-  background: rgba(22, 19, 15, 0.95) !important;
+  background: rgba(23, 18, 22, 0.95) !important;
   backdrop-filter: blur(10px);
 }
 
@@ -215,17 +215,17 @@ html, body {
 
 
 .main-contextMenu-menu {
-  background: rgba(45, 41, 37, 0.95) !important;
+  background: rgba(47, 40, 44, 0.95) !important;
   backdrop-filter: blur(20px);
   border-radius: 8px !important;
 }
 
 .main-contextMenu-menuItemButton:hover {
-  background: rgba(56, 52, 48, 0.80) !important;
+  background: rgba(58, 51, 55, 0.80) !important;
 }
 
 .main-dropDown-dropDown {
-  background: rgba(45, 41, 37, 0.95) !important;
+  background: rgba(47, 40, 44, 0.95) !important;
   backdrop-filter: blur(20px);
 }
 
@@ -252,7 +252,7 @@ html, body {
 
 .main-navBar-navBarLinkActive,
 .main-yourLibraryX-navLinkActive {
-  background: rgba(45, 41, 37, 0.80) !important;
+  background: rgba(47, 40, 44, 0.80) !important;
   color: var(--spice-text) !important;
   border-radius: 8px;
 }
@@ -265,7 +265,7 @@ html, body {
 
 
 .x-searchInput-searchInputInput {
-  background: rgba(45, 41, 37, 0.70) !important;
+  background: rgba(47, 40, 44, 0.70) !important;
   color: var(--spice-text) !important;
   border-radius: 20px !important;
 }
@@ -289,7 +289,7 @@ html, body {
 .main-trackCreditsModal-container,
 .main-keyboardShortcutsHelpModal-container,
 .GenericModal {
-  background: rgba(35, 31, 27, 0.95) !important;
+  background: rgba(36, 30, 34, 0.95) !important;
   backdrop-filter: blur(20px);
   border-radius: 12px !important;
 }
@@ -299,11 +299,11 @@ html, body {
 .encore-dark-theme .encore-base-set {
   --text-subdued: var(--spice-subtext);
   --background-base: transparent;
-  --background-highlight: rgba(45, 41, 37, 0.50);
-  --background-press: rgba(56, 52, 48, 0.60);
-  --background-elevated-base: rgba(45, 41, 37, 0.85);
-  --background-elevated-highlight: rgba(45, 41, 37, 0.90);
-  --background-elevated-press: rgba(56, 52, 48, 0.80);
+  --background-highlight: rgba(47, 40, 44, 0.50);
+  --background-press: rgba(58, 51, 55, 0.60);
+  --background-elevated-base: rgba(47, 40, 44, 0.85);
+  --background-elevated-highlight: rgba(47, 40, 44, 0.90);
+  --background-elevated-press: rgba(58, 51, 55, 0.80);
 }
 
 .encore-dark-theme .encore-bright-accent-set {

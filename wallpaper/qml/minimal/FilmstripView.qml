@@ -116,10 +116,10 @@ WallView {
             color: fv.colors ? fv.colors.alpha(fv.colors.surfaceContainerHigh, 0.9) : "#2a2a2b"
           }
 
-          Image {
+          WallThumb {
             id: img
             anchors.fill: parent
-            source: cell.model.thumb ? ImageService.fileUrl(cell.model.thumb) : ""
+            item: cell.model
             fillMode: Image.PreserveAspectCrop
             asynchronous: true
             cache: false

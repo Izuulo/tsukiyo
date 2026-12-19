@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Effects
+import QtQuick.Window
 import Quickshell.Io
 import ".."
 import "../services"
@@ -467,6 +468,26 @@ Item {
           // a dropped connection shouldn't leave a blank card forever
           onStatusChanged: if (status === Image.Error && _tries < 2) { _tries++; _blank = true; retryImg.start() }
           Timer { id: retryImg; interval: 1200; onTriggered: img._blank = false }
+          // the full picture, decoded at the card's size, once the cursor rests on the card (or the
+          // card is bigger than Wallhaven's 432 px thumbnail): it stays once it has loaded
+          Image {
+            id: imgHi
+            anchors.fill: parent
+            readonly property real dpr: Screen.devicePixelRatio > 0 ? Screen.devicePixelRatio : 1
+            property bool want: false
+            source: want && cell.wp && HiRes.enabled ? cell.wp.path : ""
+            fillMode: Image.PreserveAspectCrop
+            asynchronous: true
+            sourceSize.width: Math.min(3840, Math.ceil(parent.width * dpr * 1.25 / 128) * 128)
+            sourceSize.height: Math.min(2160, Math.ceil(parent.height * dpr * 1.25 / 128) * 128)
+            opacity: status === Image.Ready ? 1 : 0
+            Behavior on opacity { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
+            Timer {
+              interval: 350
+              running: !imgHi.want && (cellHover.hovered || img.width * imgHi.dpr > 470)
+              onTriggered: imgHi.want = true
+            }
+          }
         }
         Rectangle { id: mask; anchors.fill: parent; radius: frame.radius; visible: false; layer.enabled: true }
         MultiEffect {
@@ -643,7 +664,8 @@ Item {
         id: pvThumb
         anchors.fill: parent
         fillMode: Image.PreserveAspectFit
-        source: preview.wp ? preview.wp.thumbLarge : ""
+        // the original-shape thumbnail (a portrait picture isn't shown as a 16:9 crop meanwhile)
+        source: preview.wp ? (preview.wp.thumbOriginal || preview.wp.thumbLarge) : ""
         asynchronous: true
         visible: pvFull.status !== Image.Ready
       }
@@ -653,7 +675,9 @@ Item {
         fillMode: Image.PreserveAspectFit
         source: preview.wp && preview.visible ? preview.wp.path : ""
         asynchronous: true
-        sourceSize.width: 2560
+        // as many pixels as the area has (HiDPI too), up to the picture's own size
+        sourceSize.width: Math.min(7680, Math.round(pvArea.width * (Screen.devicePixelRatio > 0 ? Screen.devicePixelRatio : 1)))
+        sourceSize.height: Math.min(7680, Math.round(pvArea.height * (Screen.devicePixelRatio > 0 ? Screen.devicePixelRatio : 1)))
         opacity: status === Image.Ready ? 1 : 0
         Behavior on opacity { NumberAnimation { duration: 220 } }
       }

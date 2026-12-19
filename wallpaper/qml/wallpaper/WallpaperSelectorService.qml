@@ -30,6 +30,11 @@ QtObject {
   property string selectedTypeFilter: ""
   property string selectedFolder: ""
   property var availableFolders: []
+  // a smart folder (FoldersView: character, franchise, theme) by id, and the wallpapers in it
+  // (itemKey -> true). While one is open it stands in for the folder filter.
+  property string smartFolder: ""
+  property var smartKeys: ({})
+  function itemKey(item) { return !item ? "" : item.weId ? String(item.weId) : String(item.name || "") }
   property string sortMode: "color"
   property var selectedTags: []
   property int selectedTagIndex: -1
@@ -638,7 +643,9 @@ QtObject {
       var effectiveType = (item.type === "we" && item.videoFile) ? "video" : item.type
       if (item.weId && weWebIds[item.weId]) continue
       // A search looks through every folder, not just the open one.
-      if (queryWords.length === 0 && selectedFolder !== "*" && _folderOf(item) !== selectedFolder) continue
+      if (smartFolder !== "") {
+        if (queryWords.length === 0 && !smartKeys[itemKey(item)]) continue
+      } else if (queryWords.length === 0 && selectedFolder !== "*" && _folderOf(item) !== selectedFolder) continue
       if (selectedTypeFilter !== "" && effectiveType !== selectedTypeFilter) continue
       if (selectedColorFilter !== -1 && hue !== selectedColorFilter) continue
       if (favouriteFilterActive && !isFavourite(item.name, item.weId)) continue
@@ -763,6 +770,8 @@ QtObject {
   onSelectedColorFilterChanged: updateFilteredModel()
   onSelectedTypeFilterChanged: updateFilteredModel()
   onSelectedFolderChanged: updateFilteredModel()
+  onSmartFolderChanged: updateFilteredModel()
+  onSmartKeysChanged: if (smartFolder !== "") updateFilteredModel()
   onTagsMatchAnyChanged: { if (selectedTags.length > 0) _debouncedUpdate.restart() }
 
   function _collectNeighbors(path) {

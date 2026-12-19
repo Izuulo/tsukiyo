@@ -1,0 +1,128 @@
+#!/usr/bin/env python3
+"""Learn what kind of thing each Wallhaven tag is, for the picker's smart folders.
+
+  tag-categories OUT.json ID [ID...]
+
+Wallhaven files every tag under a category ("Shorekeeper (Wuthering Waves)" is a
+Characters tag, "Wuthering Waves" a Games one, "Jujutsu Kaisen" a Series with the
+alias "jjk"). The tags the picker stores are only lower-case names, so this fetches
+https://wallhaven.cc/api/v1/w/<id> for each id not yet in OUT and keeps, per tag:
+
+  {"tags": {"jujutsu kaisen": {"c": "Series", "a": ["jjk", ...]}, ...},
+   "done": ["qr3mk7", ...]}
+
+OUT is rewritten (atomically) after every id, so the picker sees folders appear
+while it runs. A 404 counts as done. Prints one line per id: "ok ID", "gone ID"
+or "fail ID". Exit 0 when every id is done, 1 when some failed (worth retrying).
+"""
+import json
+import os
+import sys
+import time
+import urllib.error
+import urllib.request
+
+API = "https://wallhaven.cc/api/v1/w/"
+UA = "skwd-wall"
+GAP = 1.4  # Wallhaven allows 45 API calls a minute
+
+
+def norm(t):
+    return " ".join(str(t or "").lower().split())
+
+
+def safe_id(s):
+    return "".join(c for c in str(s) if c.isalnum())
+
+
+def api_key():
+    cfg = os.environ.get("SKWD_WALL_CONFIG") or os.path.expanduser("~/.config/skwd-wall")
+    try:
+        with open(os.path.join(cfg, "config.json")) as f:
+            return (json.load(f).get("wallhaven") or {}).get("apiKey") or ""
+    except (OSError, ValueError):
+        return ""
+
+
+def fetch(wid, key):
+    """Wallhaven's data for one id; None when it doesn't exist (404)."""
+    req = urllib.request.Request(API + wid, headers={"User-Agent": UA})
+    if key:
+        req.add_header("X-API-Key", key)  # a header, so the key stays out of logs
+    try:
+        with urllib.request.urlopen(req, timeout=15) as r:
+            return json.load(r).get("data") or {}
+    except urllib.error.HTTPError as e:
+        if e.code == 404:
+            return None
+        raise
+
+
+def merge(db, data):
+    """Add one wallpaper's tags (Wallhaven API data) to db["tags"]."""
+    tags = db.setdefault("tags", {})
+    for t in (data or {}).get("tags") or []:
+        if not isinstance(t, dict):
+            continue
+        name = norm(t.get("name"))
+        if not name:
+            continue
+        alias = [norm(a) for a in str(t.get("alias") or "").split(",")]
+        alias = [a for a in alias if a and a != name and len(a) <= 40]
+        tags[name] = {"c": str(t.get("category") or ""), "a": alias[:12]}
+    return db
+
+
+def load(path):
+    try:
+        with open(path, encoding="utf-8") as f:
+            db = json.load(f)
+        if isinstance(db, dict):
+            db.setdefault("tags", {})
+            db.setdefault("done", [])
+            return db
+    except (OSError, ValueError):
+        pass
+    return {"tags": {}, "done": []}
+
+
+def save(path, db):
+    os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
+    tmp = path + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(db, f, ensure_ascii=False, separators=(",", ":"))
+    os.replace(tmp, path)
+
+
+def main(argv):
+    if len(argv) < 1 or argv[0] in ("-h", "--help"):
+        print(__doc__.strip())
+        return 0 if argv else 2
+    out = os.path.expanduser(argv[0])
+    db = load(out)
+    done = set(db["done"])
+    ids = []
+    for a in argv[1:]:
+        w = safe_id(a)
+        if w and w not in done and w not in ids:
+            ids.append(w)
+    key, failed = api_key(), 0
+    for n, wid in enumerate(ids):
+        if n:
+            time.sleep(GAP)
+        try:
+            data = fetch(wid, key)
+        except Exception as e:  # network trouble: leave it for the next run
+            print("fail %s %s" % (wid, e), flush=True)
+            failed += 1
+            continue
+        if data is not None:
+            merge(db, data)
+        db["done"].append(wid)
+        save(out, db)
+        print(("ok " if data is not None else "gone ") + wid, flush=True)
+    return 1 if failed else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

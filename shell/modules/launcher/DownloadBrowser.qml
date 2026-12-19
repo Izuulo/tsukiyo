@@ -790,12 +790,18 @@ Item {
             StyledClippingRect {
                 id: bigPic
 
-                readonly property real fit: thumbImg.implicitWidth > 0 && thumbImg.implicitHeight > 0 ? Math.min(picArea.width / thumbImg.implicitWidth, picArea.height / thumbImg.implicitHeight) : 0
+                // the picture's real shape: Wallhaven's resolution ("2306x4096"), else the thumbnail's
+                // (Wallhaven's large thumbnail is always a 16:9 crop, so a portrait picture came out 16:9)
+                readonly property var res: {
+                    const m = /^(\d+)\s*x\s*(\d+)$/.exec(root.picked?.resolution ?? "");
+                    return m ? Qt.size(+m[1], +m[2]) : Qt.size(thumbImg.implicitWidth, thumbImg.implicitHeight);
+                }
+                readonly property real fit: res.width > 0 && res.height > 0 ? Math.min(picArea.width / res.width, picArea.height / res.height) : 0
 
                 anchors.top: parent.top
                 anchors.horizontalCenter: parent.horizontalCenter
-                width: thumbImg.implicitWidth * fit
-                height: thumbImg.implicitHeight * fit
+                width: res.width * fit
+                height: res.height * fit
                 color: "transparent"
                 radius: Tokens.rounding.large
 
@@ -804,8 +810,8 @@ Item {
 
                     anchors.fill: parent
                     asynchronous: true
-                    fillMode: Image.Stretch
-                    source: root.picked?.path ?? ""
+                    fillMode: root.picked?.orig ? Image.Stretch : Image.PreserveAspectCrop
+                    source: root.picked?.orig || (root.picked?.path ?? "")
                     sourceSize.width: 1000
                 }
 
@@ -816,7 +822,8 @@ Item {
                     asynchronous: true
                     fillMode: Image.PreserveAspectCrop
                     source: root.showingDetail ? (root.picked?.full ?? "") : ""
-                    sourceSize.width: Math.min(picArea.width * 2, 3840)
+                    // every pixel the frame has on this screen, up to the picture's own size
+                    sourceSize.width: Math.min(Math.ceil(bigPic.width * ((QsWindow.window as QsWindow)?.devicePixelRatio ?? 1) * 1.25), 7680)
                     opacity: status === Image.Ready ? 1 : 0
 
                     Behavior on opacity {

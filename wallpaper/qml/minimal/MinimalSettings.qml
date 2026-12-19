@@ -147,6 +147,22 @@ Item {
       { t: "choice", label: "Recolour theme", wide: true, cfg: "autoRecolorTheme", key: "effects.autoTheme",
         opts: function() { return st._themes }, enable: function() { return Config.autoRecolorEnabled } }
     ]},
+    { id: "picker", label: "Picker", icon: "\u{f02e9}", rows: [
+      { t: "choice", label: "Picker colours", wide: true,
+        desc: "Neutral greys, the wallpaper's matugen palette, or the Caelestia shell's current theme (as the Alt+X strip).",
+        get: function() { return Config.minimalUi.accent },
+        set: function(v) { st._save("minimalUi.accent", v) },
+        opts: [{ value: "white", label: "Neutral" }, { value: "matugen", label: "Wallpaper" },
+               { value: "caelestia", label: "Caelestia theme" }] },
+      { t: "toggle", label: "Smart folders",
+        desc: "The Folders view groups wallpapers by character, franchise and scenery (landscapes, cities, space…) from their tags.",
+        get: function() { return Config.minimalUi.smartFolders },
+        set: function(v) { st._save("minimalUi.smartFolders", v) } },
+      { t: "toggle", label: "Full-resolution previews",
+        desc: "Large cards load the full picture, or a full-size still of a video or scene, instead of the small thumbnail.",
+        get: function() { return Config.minimalUi.hiresPreviews },
+        set: function(v) { st._save("minimalUi.hiresPreviews", v) } }
+    ]},
     { id: "behaviour", label: "Behaviour", icon: "\u{f0493}", rows: [
       { t: "toggle", label: "Apply per monitor", desc: "Pick a different wallpaper for each monitor.",
         cfg: "wallpaperPerMonitor", key: "general.wallpaperPerMonitor" },

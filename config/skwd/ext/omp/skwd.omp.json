@@ -4,20 +4,20 @@
   "final_space": true,
   "console_title_template": "{{ .Shell }} in {{ .Folder }}",
   "palette": {
-    "primary": "#ffffff",
-    "on-primary": "#1a1a1a",
-    "primary-container": "#d9d9d9",
-    "on-primary-container": "#111111",
-    "tertiary": "#cfcfcf",
-    "on-tertiary": "#1f1f1f",
-    "tertiary-container": "#8a8a8a",
-    "on-tertiary-container": "#000000",
-    "surface": "#121212",
-    "surface-variant": "#3d3d3d",
-    "on-surface-variant": "#cccccc",
+    "primary": "#feaced",
+    "on-primary": "#54164e",
+    "primary-container": "#924d87",
+    "on-primary-container": "#ffffff",
+    "tertiary": "#ffb3af",
+    "on-tertiary": "#5e1618",
+    "tertiary-container": "#a34a48",
+    "on-tertiary-container": "#ffffff",
+    "surface": "#171216",
+    "surface-variant": "#50434c",
+    "on-surface-variant": "#d3c2cc",
     "error": "#ffb4ab",
     "on-error": "#690005",
-    "outline": "#8f8f8f"
+    "outline": "#9c8c96"
   },
   "blocks": [
     {

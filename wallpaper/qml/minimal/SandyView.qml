@@ -1,5 +1,6 @@
 pragma ComponentBehavior: Bound
 import QtQuick
+import QtQuick.Window
 import QtQuick.Shapes
 import "../services"
 import "MinimalLogic.js" as L
@@ -187,6 +188,7 @@ WallView {
         readonly property bool valid: kind !== "free" && idx >= 0 && idx < sv.count
         readonly property var item: { sv._rev; return valid && sv.model ? sv.model.get(idx) : null }
         readonly property url thumbUrl: item && item.thumb ? ImageService.fileUrl(item.thumb) : ""
+        readonly property real _dpr: Screen.devicePixelRatio > 0 ? Screen.devicePixelRatio : 1
         readonly property real off: idx - sv.pos
         readonly property bool selected: kind === "live" && idx === sv.currentIndex
         readonly property bool isCurrent: kind === "live" && sv.isApplied(item)
@@ -254,6 +256,18 @@ WallView {
           asynchronous: true
           sourceSize.width: 640
         }
+        // the full-size picture (HiRes) takes over from the thumbnail once it is decoded
+        Image {
+          id: hiImg
+          width: slot.width
+          height: slot.h
+          visible: false
+          source: sv.fx && slot.item && slot.width * slot._dpr >= 200 ? HiRes.source(slot.item) : ""
+          fillMode: Image.PreserveAspectCrop
+          asynchronous: true
+          sourceSize.width: Math.min(7680, Math.ceil(slot.width * slot._dpr * 1.25 / 128) * 128)
+        }
+        readonly property Image _tex: hiImg.status === Image.Ready ? hiImg : img
 
         // ---- GPU: the slice drawn (and crumbled) by the sand shader ----
         Loader {
@@ -266,9 +280,9 @@ WallView {
           width: slot.width + mx * 2
           height: slot.h + sv.fall + sv.cell * 2
           sourceComponent: ShaderEffect {
-            readonly property real iw: Math.max(1, img.implicitWidth)
-            readonly property real ih: Math.max(1, img.implicitHeight)
-            property var source: img
+            readonly property real iw: Math.max(1, slot._tex.implicitWidth)
+            readonly property real ih: Math.max(1, slot._tex.implicitHeight)
+            property var source: slot._tex
             property real progress: slot.progress
             property real cell: sv.cell
             property real qw: width

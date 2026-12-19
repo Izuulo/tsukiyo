@@ -1,5 +1,6 @@
 pragma ComponentBehavior: Bound
 import QtQuick
+import QtQuick.Window
 import Quickshell
 import Quickshell.Io
 import ".."
@@ -852,9 +853,11 @@ FocusScope {
       width: parent.width; height: parent.height
       fillMode: Image.PreserveAspectCrop
       asynchronous: true
+      // the full picture; a video / scene: its full-size still (HiRes), the thumbnail until it comes
       source: !peekLayer.it ? ""
-        : ImageService.fileUrl(peekLayer.it.type === "static" ? peekLayer.it.path : peekLayer.it.thumb)
-      sourceSize.width: scene.width
+        : (String(HiRes.source(peekLayer.it))
+           || ImageService.fileUrl(peekLayer.it.type === "static" ? peekLayer.it.path : peekLayer.it.thumb))
+      sourceSize.width: Math.min(7680, Math.round(scene.width * (Screen.devicePixelRatio > 0 ? Screen.devicePixelRatio : 1) * 1.16))
       scale: 1.04
       SequentialAnimation on scale {
         running: scene.peek
