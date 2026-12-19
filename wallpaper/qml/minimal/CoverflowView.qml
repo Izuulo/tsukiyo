@@ -143,12 +143,12 @@ WallView {
           visible: !cv.fx
           layer.enabled: cv.fx
           layer.smooth: true
-          Image {
+          WallThumb {
             id: img
             anchors.centerIn: parent
             width: cv.cardW + 2 * cv.lean + 4
             height: cv.cardH
-            source: slot.model.thumb ? ImageService.fileUrl(slot.model.thumb) : ""
+            item: slot.model
             fillMode: Image.PreserveAspectCrop
             asynchronous: true
             cache: false

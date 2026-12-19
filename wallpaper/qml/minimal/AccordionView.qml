@@ -196,12 +196,12 @@ WallView {
           visible: !av.fx
           layer.enabled: av.fx
           layer.smooth: true
-          Image {
+          WallThumb {
             id: img
             anchors.centerIn: parent
             width: av.openW
             height: parent.height
-            source: card.m && card.m.thumb ? ImageService.fileUrl(card.m.thumb) : ""
+            item: card.m
             fillMode: Image.PreserveAspectCrop
             asynchronous: true
             smooth: true

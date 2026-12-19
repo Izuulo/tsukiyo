@@ -177,10 +177,10 @@ WallView {
             visible: !hv.fx
             layer.enabled: hv.fx
             layer.smooth: true
-            Image {
+            WallThumb {
               id: img
               anchors.fill: parent
-              source: slot.m && slot.m.thumb ? ImageService.fileUrl(slot.m.thumb) : ""
+              item: slot.m
               fillMode: Image.PreserveAspectCrop
               asynchronous: true
               cache: false

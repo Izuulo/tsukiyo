@@ -158,11 +158,11 @@ WallView {
             transform: Matrix4x4 {
               matrix: Qt.matrix4x4(1, -slice.s / Math.max(1, slice.h), 0, slice.s, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1)
             }
-            Image {
+            WallThumb {
               id: img
               width: slice.width
               height: slice.h
-              source: slice.model.thumb ? ImageService.fileUrl(slice.model.thumb) : ""
+              item: slice.model
               fillMode: Image.PreserveAspectCrop
               asynchronous: true
               cache: false

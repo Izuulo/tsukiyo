@@ -251,10 +251,10 @@ Item {
         anchors.fill: parent
         color: cf.colors ? cf.colors.surfaceContainerHigh : "#2a2a2b"
       }
-      Image {
+      WallThumb {
         id: frontImg
         anchors.fill: parent
-        source: cf.item && cf.item.thumb ? ImageService.fileUrl(cf.item.thumb) : ""
+        item: cf.item
         fillMode: Image.PreserveAspectCrop
         asynchronous: true
         cache: true

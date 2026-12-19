@@ -1,8 +1,10 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Effects
-import "../services"
+import Quickshell.Io
+import ".."
 import "MinimalLogic.js" as L
+import "SmartFolders.js" as SF
 
 // A sidebar of collections and folders beside a scrolling grid (minimalUi.view "folders",
 // after end-4's illogical-impulse folder sidebar). The sidebar doesn't filter anything
@@ -13,6 +15,11 @@ import "MinimalLogic.js" as L
 // move like WallGrid; ← on the first column steps into the sidebar. There ↑↓ walk the
 // entries and apply each one at once (the grid follows live); → / ↵ / Esc go back to the
 // grid (handleKey takes ↵ and Esc so they don't apply / close the picker).
+//
+// Smart folders (minimalUi.smartFolders, Settings → Picker): franchises, characters and themes
+// worked out from the tags by SmartFolders.js. Picking one sets the service's smartFolder /
+// smartKeys, which stand in for the folder filter. scripts/tag-categories learns which Wallhaven
+// tags are characters and franchises (cached in <cache>/tag-categories.json) in the background.
 WallView {
   id: fv
 
@@ -42,26 +49,134 @@ WallView {
   readonly property var entries: {
     const out = [{ kind: "header", label: "Library" }].concat(_cols)
     const f = service ? (service.availableFolders || []) : []
-    if (f.length === 0) return out
+    if (f.length === 0) return out.concat(_smartEntries)
     out.push({ kind: "header", label: "Folders" })
     out.push({ kind: "folder", id: "",  label: "Main",        icon: "\u{f10b5}" })
     out.push({ kind: "folder", id: "*", label: "All folders", icon: "\u{f0253}" })
     for (let i = 0; i < f.length; i++)
       out.push({ kind: "folder", id: f[i], label: f[i], icon: "\u{f0256}" })
+    return out.concat(_smartEntries)
+  }
+
+  // ── smart folders ──
+  readonly property bool smartOn: Config.minimalUi.smartFolders
+  property var smart: []                 // SF.build() output
+  readonly property var _smartEntries: {
+    if (!smartOn || smart.length === 0) return []
+    const out = []
+    const groups = [["franchise", "Franchises"], ["character", "Characters"], ["theme", "Themes"]]
+    for (let g = 0; g < groups.length; g++) {
+      const these = smart.filter(function(x) { return x.kind === groups[g][0] })
+      if (these.length === 0) continue
+      out.push({ kind: "header", label: groups[g][1] })
+      for (let i = 0; i < these.length; i++)
+        out.push({ kind: "smart", id: these[i].id, label: these[i].label, sub: these[i].sub, icon: these[i].icon })
+    }
     return out
+  }
+  function _esc(t) { return String(t || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;") }
+  function _smartById(id) {
+    for (let i = 0; i < smart.length; i++) if (smart[i].id === id) return smart[i]
+    return null
+  }
+  readonly property string catsPath: Config.cacheDir + "/tag-categories.json"
+  property var cats: ({})
+  property var _catsDone: ({})
+  FileView {
+    id: catsFile
+    path: fv.smartOn ? fv.catsPath : ""
+    watchChanges: true
+    printErrors: false
+    onFileChanged: reload()
+    onLoaded: {
+      try {
+        const d = JSON.parse(text() || "{}")
+        fv.cats = d.tags || {}
+        const done = {}
+        for (const w of (d.done || [])) done[w] = true
+        fv._catsDone = done
+      } catch (e) { fv.cats = ({}) }
+      smartSoon.restart()
+    }
+    onLoadFailed: { fv.cats = ({}); fv._catsDone = ({}); smartSoon.restart(); catsSoon.restart() }
+  }
+  // Wallhaven pictures whose tag categories we don't know yet -> scripts/tag-categories
+  Process {
+    id: catsProc
+    property bool tried: false
+    onExited: smartSoon.restart()
+  }
+  Timer { id: catsSoon; interval: 1500; onTriggered: fv._fetchCategories() }
+  function _fetchCategories() {
+    if (!smartOn || catsProc.running || catsProc.tried || !service || !service._wallpaperData) return
+    const ids = []
+    const data = service._wallpaperData
+    for (let i = 0; i < data.length; i++) {
+      const m = /(?:^|\/)wallhaven-([a-z0-9]+)\.[a-z0-9]+$/i.exec(data[i].name || "")
+      if (m && !_catsDone[m[1]] && ids.indexOf(m[1]) < 0) ids.push(m[1])
+    }
+    if (ids.length === 0) return
+    catsProc.tried = true                      // once per picker session; failures retry next time
+    catsProc.command = [Config.installDir + "/scripts/tag-categories", catsPath].concat(ids)
+    catsProc.running = true
+  }
+  Timer { id: smartSoon; interval: 250; onTriggered: fv._rebuildSmart() }
+  function _rebuildSmart() {
+    const s = service
+    if (!smartOn || !s || !s._wallpaperData) { smart = []; return }
+    const data = s._wallpaperData
+    const items = []
+    for (let i = 0; i < data.length; i++) {
+      const it = data[i]
+      if (it.weId && s.weWebIds && s.weWebIds[it.weId]) continue
+      items.push({
+        key: s.itemKey(it),
+        tags: s.getWallpaperTags(it.name, it.weId, it.thumb) || [],
+        text: (it.name || "") + " " + (it.weId ? (s.weSearchText[it.weId] || "") : "")
+          + " " + (it.videoFile ? it.videoFile.substring(it.videoFile.lastIndexOf("/") + 1) : "")
+      })
+    }
+    smart = SF.build(items, cats, 2)
+    // the open smart folder follows the new membership (or closes if it's gone)
+    if (s.smartFolder !== "") {
+      const cur = _smartById(s.smartFolder)
+      if (!cur) s.smartFolder = ""
+      else if (Object.keys(cur.keys).sort().join("\n") !== Object.keys(s.smartKeys || {}).sort().join("\n")) s.smartKeys = cur.keys
+    }
+    _recount()
+    catsSoon.restart()
+  }
+  onSmartOnChanged: {
+    if (!smartOn && service && service.smartFolder !== "") service.smartFolder = ""
+    smartSoon.restart()
+  }
+  Connections {
+    target: fv.service
+    function onTagsDbChanged() { smartSoon.restart() }
+    function onWeSearchTextChanged() { smartSoon.restart() }
   }
 
   function isActive(e) {
     if (!e || !service) return false
-    if (e.kind === "folder") return service.selectedFolder === e.id
+    if (e.kind === "smart") return service.smartFolder === e.id
+    if (e.kind === "folder") return service.smartFolder === "" && service.selectedFolder === e.id
     if (e.kind !== "col") return false
     if (e.fav) return service.favouriteFilterActive
     return !service.favouriteFilterActive && service.selectedTypeFilter === e.type
   }
   function applyEntry(e) {
     if (!e || !service) return
-    if (e.kind === "folder") {
-      if (service.selectedFolder !== e.id) service.selectedFolder = e.id
+    if (e.kind === "smart") {
+      const sf = _smartById(e.id)
+      if (!sf) return
+      service.smartKeys = sf.keys
+      if (service.smartFolder !== e.id) service.smartFolder = e.id
+    } else if (e.kind === "folder") {
+      if (service.smartFolder !== "") {
+        // leaving a smart folder: one refilter, straight into the folder
+        if (service.selectedFolder !== e.id) service.selectedFolder = e.id
+        service.smartFolder = ""
+      } else if (service.selectedFolder !== e.id) service.selectedFolder = e.id
     } else if (e.kind === "col") {
       if (service.selectedTypeFilter !== e.type) service.selectedTypeFilter = e.type
       if (service.favouriteFilterActive !== e.fav) service.favouriteFilterActive = e.fav
@@ -91,14 +206,21 @@ WallView {
     const folder = s.selectedFolder
     const wantType = s.selectedTypeFilter
     const wantFav = s.favouriteFilterActive
+    const smartFolder = s.smartFolder || ""
     const c = { "col:all": 0, "col:fav": 0, "col:we": 0, "col:video": 0, "col:static": 0, "folder:*": 0 }
+    const sm = smartOn ? smart : []
+    for (let k = 0; k < sm.length; k++) c["smart:" + sm[k].id] = 0
+    const inOpen = function(it, f) {
+      if (smartFolder !== "") return !!(s.smartKeys && s.smartKeys[s.itemKey(it)])
+      return folder === "*" || f === folder
+    }
     for (let i = 0; i < data.length; i++) {
       const it = data[i]
       if (it.weId && s.weWebIds && s.weWebIds[it.weId]) continue
       const f = s._folderOf(it)
       const t = (it.type === "we" && it.videoFile) ? "video" : it.type
       const fav = s.isFavourite(it.name, it.weId)
-      if (folder === "*" || f === folder) {
+      if (inOpen(it, f)) {
         c["col:all"]++
         if (fav) c["col:fav"]++
         if (c["col:" + t] !== undefined) c["col:" + t]++
@@ -106,6 +228,10 @@ WallView {
       if ((wantType === "" || t === wantType) && (!wantFav || fav)) {
         c["folder:*"]++
         c["folder:" + f] = (c["folder:" + f] || 0) + 1
+        if (sm.length) {
+          const key = s.itemKey(it)
+          for (let k = 0; k < sm.length; k++) if (sm[k].keys[key]) c["smart:" + sm[k].id]++
+        }
       }
     }
     counts = c
@@ -119,11 +245,12 @@ WallView {
     target: fv.service
     function onModelUpdated() {
       Qt.callLater(fv._recount)
+      if (fv.smartOn && fv.smart.length === 0) smartSoon.restart()   // the library arrived
       // the scene re-picks the selection after a rebuild: keep it on screen
       Qt.callLater(function() { if (fv.currentIndex >= 0) fv.positionAt(Math.min(fv.currentIndex, fv.count - 1)) })
     }
   }
-  Component.onCompleted: _recount()
+  Component.onCompleted: { _recount(); smartSoon.restart() }
 
   // ── keyboard ──
   property var _gridKey: null      // the card selected when we went into the sidebar
@@ -283,7 +410,10 @@ WallView {
             anchors.left: icon.right; anchors.leftMargin: 10
             anchors.right: countText.left; anchors.rightMargin: 8
             anchors.verticalCenter: parent.verticalCenter
-            text: row.modelData.label
+            text: row.modelData.sub && fv.colors
+              ? fv._esc(row.modelData.label) + "<font color=\"" + fv.colors.alpha(fv.colors.surfaceText, 0.45) + "\">  " + fv._esc(row.modelData.sub) + "</font>"
+              : row.modelData.label
+            textFormat: row.modelData.sub ? Text.StyledText : Text.PlainText
             elide: Text.ElideRight
             font.family: fv.colors ? fv.colors.font : "monospace"
             font.pixelSize: 14
@@ -398,10 +528,10 @@ WallView {
             radius: fv.colors ? fv.colors.radiusThumb : 12
             color: fv.colors ? fv.colors.alpha(fv.colors.surfaceContainerHigh, 0.9) : "#2a2a2b"
           }
-          Image {
+          WallThumb {
             id: img
             anchors.fill: parent
-            source: cell.model.thumb ? ImageService.fileUrl(cell.model.thumb) : ""
+            item: cell.model
             fillMode: Image.PreserveAspectCrop
             asynchronous: true
             cache: false

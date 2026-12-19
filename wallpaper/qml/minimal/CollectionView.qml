@@ -329,10 +329,10 @@ WallView {
               clip: !v.fx
               visible: !v.fx
               layer.enabled: v.fx
-              Image {
+              WallThumb {
                 id: img
                 anchors.fill: parent
-                source: card.shown && card.item && card.item.thumb ? ImageService.fileUrl(card.item.thumb) : ""
+                item: card.shown && card.item ? card.item : null
                 fillMode: Image.PreserveAspectCrop
                 asynchronous: true
                 cache: false

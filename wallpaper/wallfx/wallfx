@@ -28,6 +28,10 @@ arrives. That "when" is a map; this script makes the maps.
     wallfx choose IMG              "perfil <map> <line>"
     wallfx perfil IMG [--force]    IMG's outline maps
     wallfx frame VIDEO             the video's first frame (png, cached)
+    wallfx stills                  full-size stills for the picker's previews: reads one JSON request a line
+                                   on stdin ({"key", "video": FILE} or {"key", "we": ID, "video": FILE?}),
+                                   answers {"key", "still": PATH or ""} a line (a video's frame, a scene
+                                   rendered at screen size, else its Workshop preview)
     wallfx warm [DIR]              precompute the outline maps of a folder
     wallfx colors IMG              "<ember> <ink>" for IMG
     wallfx daemon-apply [--extra JSON] FILE [OUTPUT...]   plain skwd-daemon apply, no transition
@@ -965,6 +969,85 @@ def _scene_render(we_id):
     return None
 
 
+def _we_project(we_id):
+    """(type, file) of a Workshop item: ("video", its video path), ("scene", None), ("web", None) ..."""
+    pre = _we_preview(we_id)
+    if not pre:
+        return "", None
+    d = os.path.dirname(pre)
+    try:
+        with open(os.path.join(d, "project.json"), encoding="utf-8-sig") as f:
+            j = json.load(f)
+    except (OSError, ValueError):
+        return "", None
+    kind = str(j.get("type") or "").lower()
+    file = j.get("file")
+    path = os.path.join(d, file) if isinstance(file, str) and file else None
+    return kind, (path if path and os.path.isfile(path) else None)
+
+
+def stills(inp=None, out=None):
+    """The picker's full-size previews, one request at a time (see the usage). A scene is rendered once
+    (cached in CACHE/scene, as for the transition); what can't be had answers "" and isn't tried again."""
+    import threading
+    inp = inp or sys.stdin
+    out = out or sys.stdout
+    failed = set()
+    # newest first: what was asked last is what is on screen now (a scene takes seconds to render, and
+    # scrolling past twenty of them shouldn't make the card you stopped on wait for all twenty)
+    todo, cond, done = [], threading.Condition(), [False]
+
+    def reader():
+        for raw in inp:
+            raw = raw.strip()
+            if not raw:
+                continue
+            with cond:
+                todo.append(raw)
+                cond.notify()
+        with cond:
+            done[0] = True
+            cond.notify()
+    threading.Thread(target=reader, daemon=True).start()
+    while True:
+        with cond:
+            while not todo and not done[0]:
+                cond.wait()
+            if not todo:
+                break
+            line = todo.pop()
+        try:
+            req = json.loads(line)
+        except ValueError:
+            continue
+        key = str(req.get("key") or "")
+        video = req.get("video") or ""
+        we = str(req.get("we") or "")
+        still = None
+        try:
+            if (key, video, we) not in failed:
+                if video and os.path.isfile(video):
+                    still = frame(os.path.realpath(video))
+                if not still and we:
+                    kind, file = _we_project(we)
+                    if kind == "video" and file:
+                        still = frame(file)
+                    elif kind == "scene":
+                        still = _scene_still(we, None)
+                    else:                            # web and the rest: no renderer, the preview
+                        still = _we_preview(we)
+                    if still and os.path.realpath(still) == os.path.realpath(_we_preview(we) or "") and \
+                            still.lower().endswith(".gif"):
+                        still = frame(still)
+        except Exception as e:                       # one bad item must not stop the rest
+            print(f"wallfx stills: {key}: {e}", file=sys.stderr, flush=True)
+            still = None
+        if not still:
+            failed.add((key, video, we))
+        out.write(json.dumps({"key": key, "still": still or ""}) + "\n")
+        out.flush()
+
+
 def _scene_still(we_id, fallback):
     """A scene's still: a render of the scene as the screen draws it, else its Workshop preview (a gif's first
     frame), else FALLBACK (the strip's thumbnail)."""
@@ -1660,6 +1743,9 @@ def main(argv):
         if not r:
             return 1
         print(r)
+        return 0
+    if cmd == "stills":
+        stills()
         return 0
     if cmd == "perfil":
         r = perfil(rest[0], force="--force" in rest)

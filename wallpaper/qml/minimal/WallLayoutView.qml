@@ -427,15 +427,13 @@ WallView {
                     anchors.fill: parent
                     visible: !v.fx
                     layer.enabled: v.fx
-                    Image {
+                    // the full picture (WallThumb) whenever the card is big or far from 16:9
+                    WallThumb {
                       id: img
                       anchors.fill: parent
-                      source: flatCard.useOrig ? ImageService.fileUrl(cell.model.path)
-                            : cell.model.thumb ? ImageService.fileUrl(cell.model.thumb) : ""
+                      item: cell.model
+                      minHiresWidth: flatCard.useOrig ? 0 : 200
                       fillMode: Image.PreserveAspectCrop
-                      asynchronous: true
-                      cache: false
-                      sourceSize.width: flatCard.useOrig ? 640 : 480
                     }
                   }
                   Rectangle {
@@ -620,10 +618,10 @@ WallView {
                 visible: !v.fx
                 layer.enabled: v.fx
                 layer.smooth: true
-                Image {
+                WallThumb {
                   id: cimg
                   anchors.fill: parent
-                  source: cc.item && cc.item.thumb ? ImageService.fileUrl(cc.item.thumb) : ""
+                  item: cc.item
                   fillMode: Image.PreserveAspectCrop
                   asynchronous: true
                   cache: false

@@ -246,6 +246,8 @@ QtObject {
               category: item.category,
               thumbLarge: item.thumbs ? item.thumbs.large : "",
               thumbSmall: item.thumbs ? item.thumbs.small : "",
+              // the only thumbnail in the picture's own shape (large / small are 16:9 / 3:2 crops)
+              thumbOriginal: item.thumbs ? item.thumbs.original : "",
               colors: item.colors || []
             }
           })

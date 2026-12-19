@@ -11,6 +11,13 @@ brick, masonry, justified, cylinder and hex (flat, bow, wave, S, cylinder). The 
 it's open. `v` picks a view, Tab cycles them, `p` peeks full screen, `c` goes back to the strip. Adding a view is
 one QML file plus one registry line: see [`qml/minimal/VIEWS.md`](qml/minimal/VIEWS.md).
 
+Settings → **Picker**: the picker's colours (neutral, the wallpaper's matugen palette, or the
+Caelestia shell's current theme like the Alt+X strip), **smart folders** in the Folders view
+(franchises, characters and themes such as landscapes or cityscapes, worked out from the tags;
+`scripts/tag-categories` learns from Wallhaven which tags are characters and series) and
+**full-resolution previews** (big cards load the full picture, or a full-size still of a video or
+scene from `wallfx stills`, instead of the 640×360 thumbnail).
+
 It still needs `skwd-daemon` (AUR). The daemon loads this folder through the drop-in in `../systemd/skwd-daemon.service.d/`
 (tsukiyo's `install.sh` installs it). Tests: `tests/run.sh` (unit) and `tests/preview/run.sh` (offscreen render).
 

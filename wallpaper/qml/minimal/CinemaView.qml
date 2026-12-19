@@ -1,5 +1,6 @@
 pragma ComponentBehavior: Bound
 import QtQuick
+import QtQuick.Window
 import QtQuick.Effects
 import "../services"
 import "MinimalLogic.js" as L
@@ -104,11 +105,22 @@ WallView {
   property Image _front: null
   property Image _pending: null
   property string _key: ""
-  readonly property int _fullWidth: Math.min(3840, Math.max(640, Math.round(stageWidth)))
+  // the stage's real pixel width (HiDPI screens included): a 1440p picture shows at 1440p
+  readonly property real _dpr: Screen.devicePixelRatio > 0 ? Screen.devicePixelRatio : 1
+  readonly property int _fullWidth: Math.min(7680, Math.max(640, Math.round(stageWidth * _dpr)))
 
   function _keyOf(m) { return m ? (m.weId || m.path || m.name || "") : "" }
   function _thumbUrl(m) { return m && m.thumb ? ImageService.fileUrl(m.thumb) : "" }
-  function _fullUrl(m) { return m && m.type === "static" && m.path ? ImageService.fileUrl(m.path) : "" }
+  // a picture's own file; a video's / scene's full-size still once HiRes has it ("" until then)
+  function _fullUrl(m) {
+    if (!m) return ""
+    if (m.type === "static") return m.path ? ImageService.fileUrl(m.path) : ""
+    return String(HiRes.source(m))
+  }
+  Connections {
+    target: HiRes
+    function onStillsChanged() { if (cv.stageItem && cv.stageItem.type !== "static" && cv._fullUrl(cv.stageItem) !== "") fullTimer.restart() }
+  }
 
   function _select() {
     const m = stageItem
@@ -118,7 +130,7 @@ WallView {
     fullTimer.stop()
     if (!m) return
     _request(_thumbUrl(m), 640)
-    if (_fullUrl(m) !== "") fullTimer.restart()
+    if (_fullUrl(m) !== "") fullTimer.restart()      // (a still not here yet asks for it; onStillsChanged follows)
   }
 
   function _request(url, w) {
@@ -158,7 +170,7 @@ WallView {
       const url = cv._fullUrl(m)
       if (url) {
         cv._request(url, cv._fullWidth)
-        FileMetadataService.probeIfNeeded(cv._metaKey, m.path, "image")
+        if (m.type === "static") FileMetadataService.probeIfNeeded(cv._metaKey, m.path, "image")
       }
     }
   }
@@ -476,10 +488,10 @@ WallView {
               radius: cv.colors ? cv.colors.radiusThumb : 10
               color: cv.colors ? cv.colors.alpha(cv.colors.surfaceContainerHigh, 0.9) : "#2a2a2b"
             }
-            Image {
+            WallThumb {
               id: img
               anchors.fill: parent
-              source: cell.model.thumb ? ImageService.fileUrl(cell.model.thumb) : ""
+              item: cell.model
               fillMode: Image.PreserveAspectCrop
               asynchronous: true
               cache: false

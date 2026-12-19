@@ -247,14 +247,14 @@ WallView {
               }
             }
 
-            Image {
+            WallThumb {
               id: img
               // fx: the full hex, masked; software: the band between the vertical sides
               x: 0
               y: hv.fx ? 0 : Math.round(cell.height / 4)
               width: cell.width
               height: hv.fx ? cell.height : cell.height - 2 * y
-              source: cell.m && cell.m.thumb ? ImageService.fileUrl(cell.m.thumb) : ""
+              item: cell.m
               fillMode: Image.PreserveAspectCrop
               asynchronous: true
               cache: false
