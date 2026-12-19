@@ -7,7 +7,10 @@ bar_spacing = 1
 method = pulse
 source = auto
 [output]
-method = ncurses
+; noncurses on purpose: ncurses draws the gradient by redefining kitty's 256-colour palette, and the kitty
+; reload on every wallpaper change (the kitty template's USR1) resets that palette, leaving the bars in the stock
+; blue/green colour cube. noncurses writes true colours straight to the terminal, so a reload can't touch them.
+method = noncurses
 style = stereo
 [color]
 gradient = 1
