@@ -34,9 +34,29 @@ Item {
   // and widened (FLUX Outpainting, which costs) on landscape ones. The first click asks the command what it
   // would do and cost, the second starts it in the background; the command notifies if it fails.
   readonly property var _meta: flip ? flip._meta : null
-  readonly property bool canWiden: Config.yoakeWiden !== "" && !!it && it.type === "static"
+  readonly property bool canWiden: Config.yoakeWiden !== "" && !!it && it.type === "static" && !widened
     && !(_meta && _meta.width > 0 && _meta.width >= _meta.height)
   property var widenNote: null
+  // a widened picture (`CMD pair PATH` prints its original): the Expanded tag and Show original
+  property bool widened: false
+  onItChanged: {
+    widened = false
+    if (Config.yoakeWiden === "" || !it || it.type !== "static") return
+    pairCheck.forPath = it.path
+    pairCheck.command = [Config.yoakeWiden, "pair", it.path]
+    pairCheck.running = true
+  }
+  Process {
+    id: pairCheck
+    property string forPath: ""
+    stdout: StdioCollector { id: pairOut }
+    onExited: function(code) { if (cb.it && cb.it.path === forPath) cb.widened = code === 0 && pairOut.text.trim() !== "" }
+  }
+  function showOriginal() {
+    Quickshell.execDetached([Config.yoakeWiden, "original", it.path])
+    flip.action("toast", { text: "Showing the original of " + it.name + " on every screen" })
+    flip.action("dismiss", it)        // closes the card
+  }
   Process {
     id: widenCheck
     property string forPath: ""
@@ -58,8 +78,8 @@ Item {
     }
     if (!widenNote || !widenNote.ok) return
     Quickshell.execDetached([Config.yoakeWiden, "widen", it.path])
-    flip.action("toast", { text: "Widening " + it.name + " for the landscape screens… (about 30 s)" })
-    flip.action("widen", it)          // closes the card, like Apply
+    flip.action("toast", { text: "Widening " + it.name + "… the bar shows its progress (about 30 s)" })
+    flip.action("dismiss", it)        // closes the card; the picker isn't needed while it runs
   }
   readonly property bool customSort: !!flip && !!flip.service && flip.service.sortMode === "custom"
   readonly property string statusText: confirmDelete ? "Click again to delete permanently"
@@ -156,6 +176,28 @@ Item {
         font.family: cb.font; font.pixelSize: 12
         color: cb.dimText
         elide: Text.ElideRight
+      }
+      Row {
+        visible: cb.widened
+        spacing: 6
+        Rectangle {
+          width: expandedText.implicitWidth + 12; height: 16; radius: 8
+          color: Qt.alpha(cb.accent, 0.2)
+          border.width: 1; border.color: Qt.alpha(cb.accent, 0.5)
+          Text {
+            id: expandedText
+            anchors.centerIn: parent
+            text: "Expanded"
+            font.family: cb.font; font.pixelSize: 10; font.weight: Font.Medium
+            color: cb.accent
+          }
+        }
+        Text {
+          anchors.verticalCenter: parent.verticalCenter
+          text: "widened by FLUX; portrait screens show the original"
+          font.family: cb.font; font.pixelSize: 11
+          color: cb.dimText
+        }
       }
       Text {
         width: parent.width
@@ -341,6 +383,11 @@ Item {
             if (!cb.confirmUpscale) { cb.confirmUpscale = true; cb.confirmDelete = false; cb.confirmWiden = false; cb.flip.action("upscale-check", cb.it); return }
             if (cb.upNote && cb.upNote.ok) cb.flip.action("upscale", cb.it)
           }
+        }
+        IconButton {
+          visible: cb.widened
+          icon: "\u{f02e9}"; label: "Show original (portrait) on every screen"
+          onClicked: cb.showOriginal()
         }
         IconButton {
           visible: cb.canWiden
