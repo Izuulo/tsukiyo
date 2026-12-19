@@ -17,7 +17,9 @@
 #   --key     skwd-daemon's key for the picture (default: the file's name): its stored size and file size are
 #             updated, or the picker's card keeps showing the old ones
 #
-# Exit 0 on success, printing "WxH W'xH'". On failure the reason goes to stderr (the picker shows it).
+# Exit 0 on success, printing "WxH W'xH'". On failure the reason goes to stderr (the picker shows it). Either way a
+# desktop notification says so, since the picker may be closed by then. While it runs, its progress (Upscayl's own
+# percentage) is in $XDG_RUNTIME_DIR/wallpaper-jobs/upscale-PID.json, which yoake's bar shows (plugins/jobs).
 # Environment: UPSCAYL_MODELS (/usr/share/upscayl/models), UPSCAYL_GPU (0), UPSCAYL_MODEL (digital-art-4x).
 set -uo pipefail
 
@@ -62,13 +64,36 @@ command -v upscayl-ncnn >/dev/null || die "upscayl-ncnn isn't installed (AUR ups
 models=${UPSCAYL_MODELS:-/usr/share/upscayl/models}
 model=${UPSCAYL_MODEL:-digital-art-4x}
 
+name=$(basename -- "$f")
+notify() { # title, body: a desktop notification with the picture as its icon; best effort
+  command -v notify-send >/dev/null && notify-send -a Wallpaper -i "$f" "$1" "$2" >/dev/null 2>&1 || true
+}
+die() { printf '%s\n' "$*" >&2; notify "Couldn't upscale $name" "$*"; exit 1; }
+
+jobs="${XDG_RUNTIME_DIR:-/tmp}/wallpaper-jobs"
+job="$jobs/upscale-$$.json"
+started=$(date +%s)
+job_progress() { # 0..1, or "null"
+  mkdir -p "$jobs" 2>/dev/null || return 0
+  printf '{"kind":"upscale","title":%s,"started":%s,"progress":%s,"pid":%s}' \
+    "$(printf '%s' "${name%.*}" | jq -Rs .)" "$started" "$1" "$$" >"$job.tmp" 2>/dev/null && mv -f "$job.tmp" "$job"
+}
+
 tmp=$(mktemp -d "${XDG_RUNTIME_DIR:-/tmp}/skwd-upscale.XXXXXX") || die "Can't make a temporary folder"
-trap 'rm -rf "$tmp"' EXIT
+trap 'rm -rf "$tmp"; rm -f "$job" "$job.tmp"' EXIT
 ext=${f##*.}
 ext=${ext,,}
 
-if ! upscayl-ncnn -i "$f" -o "$tmp/out.png" -s "$scale" -m "$models" -n "$model" -g "${UPSCAYL_GPU:-0}" \
-     >"$tmp/log" 2>&1 || [ ! -s "$tmp/out.png" ]; then
+job_progress 0
+# Upscayl prints its progress as "NN.NN%" lines (on stderr); each one goes to the job file
+stdbuf -oL -eL upscayl-ncnn -i "$f" -o "$tmp/out.png" -s "$scale" -m "$models" -n "$model" -g "${UPSCAYL_GPU:-0}" 2>&1 \
+  | tr '\r' '\n' | while IFS= read -r line; do
+      printf '%s\n' "$line" >>"$tmp/log"
+      case "$line" in
+        *[0-9]%) pct=${line%\%}; job_progress "$(awk -v p="$pct" 'BEGIN { printf "%.3f", p / 100 }')" ;;
+      esac
+    done
+if [ "${PIPESTATUS[0]}" -ne 0 ] || [ ! -s "$tmp/out.png" ]; then
   die "Upscayl failed: $(grep -v '^\s*$' "$tmp/log" | tail -1)"
 fi
 case "$ext" in
@@ -120,4 +145,5 @@ if command -v noctalia >/dev/null && noctalia msg wallpaper-get >/dev/null 2>&1;
   done
 fi
 
+notify "Upscaled ${name%.*}" "${w}×${h} → ${size/x/×}"
 echo "${w}x${h} $size"
