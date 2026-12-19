@@ -111,6 +111,17 @@ QtObject {
         onLoadFailed: config.yoakeFavourites = ""
     }
     readonly property bool noctaliaFavourites: yoakeFavourites !== "" && _data.minimalUi?.noctaliaFavourites === true
+    // ... and a command that widens a portrait picture for its landscape screens (its wallsync: `CMD widen --check
+    // PATH` says what it would do, `CMD widen PATH` does it): the turned-over card's Widen button.
+    property string yoakeWiden: ""
+    property var _yoakeWidenMarker: FileView {
+        path: (Quickshell.env("XDG_RUNTIME_DIR") || "/tmp") + "/hypr/"
+            + (Quickshell.env("HYPRLAND_INSTANCE_SIGNATURE") || "none") + "/skwd-widen"
+        watchChanges: true
+        onFileChanged: reload()
+        onLoaded: config.yoakeWiden = text().trim()
+        onLoadFailed: config.yoakeWiden = ""
+    }
     // the picker's sort ("custom": the order you arranged, see wallpaper/CustomOrder.qml)
     readonly property string savedSort: _data.minimalUi?.sort ?? ""
     readonly property string selectorUi: Quickshell.env("SKWD_SELECTOR_UI") === "minimal" ? "minimal"
