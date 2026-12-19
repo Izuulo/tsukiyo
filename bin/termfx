@@ -47,8 +47,11 @@ DESC=(
 # tty-clock only knows ANSI colours 0-7, and the terminal's colour 7 is a fixed bluish grey (matugen-colors.conf).
 # Point colour 7 at the Caelestia scheme's primary while the clock runs. A wallpaper change rewrites the scheme and
 # kitty's colours (which resets colour 7), so a watcher re-applies the new primary after each change.
+# Another desktop can hand the clock its own scheme: TERMFX_SCHEME names a JSON file with a "primary" key (yoake points
+# it at Noctalia's palette). Its folder is watched instead of Caelestia's, and the clock leaves kitty's own colour 7.
+clock_scheme="${TERMFX_SCHEME:-$HOME/.local/state/caelestia/scheme.json}"
 clock_primary() {
-  grep -oP '"primary":\s*"#?\K[0-9a-fA-F]{6}' ~/.local/state/caelestia/scheme.json 2>/dev/null | head -1
+  grep -oP '"primary":\s*"#?\K[0-9a-fA-F]{6}' "$clock_scheme" 2>/dev/null | head -1
 }
 clock_paint() {
   local hex; hex=$(clock_primary)
@@ -57,7 +60,7 @@ clock_paint() {
 # what a fresh shell would have: fish drops back to kitty's own palette under monochrome, else Caelestia's colour 7
 clock_unpaint() {
   local c7
-  if ! grep -q '"variant": "monochrome"' ~/.local/state/caelestia/scheme.json 2>/dev/null &&
+  if [[ -z ${TERMFX_SCHEME:-} ]] && ! grep -q '"variant": "monochrome"' ~/.local/state/caelestia/scheme.json 2>/dev/null &&
      c7=$(grep -oP '\]4;7;\Krgb:[0-9a-fA-F/]+' ~/.local/state/caelestia/sequences.txt 2>/dev/null) && [[ -n $c7 ]]; then
     printf '\e]4;7;%s\e\\' "$c7" >/dev/tty
   else
@@ -69,7 +72,7 @@ themed_clock() {
   local watcher=''
   if command -v inotifywait >/dev/null; then
     (
-      inotifywait -mq -e close_write,moved_to ~/.local/state/caelestia ~/.config/kitty 2>/dev/null |
+      inotifywait -mq -e close_write,moved_to "${clock_scheme%/*}" ~/.config/kitty 2>/dev/null |
         while read -r _; do
           # settle: the scheme, kitty's colour files and the kitty reload land over a second or so
           sleep 0.8
