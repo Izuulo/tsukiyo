@@ -188,9 +188,13 @@ Item {
         if (/^\d+$/.test(hider._qsPid)) {
           // in a systemd scope of its own: the picker runs inside skwd-daemon.service, and restarting that
           // (Steam quitting does) would kill this watcher along with the picker, leaving the windows hidden and
-          // the keys caught in the skwd-wall submap
+          // the keys caught in the skwd-wall submap. It waits for the picker to be gone *or a zombie*: skwd-daemon
+          // doesn't reap the picker until it is next opened, and `tail --pid` takes a zombie for a live process,
+          // so a close whose own restore didn't land (hyprctl slow to answer, as under an upscale's GPU load)
+          // left the screens empty until then. (No ${...} in it: systemd-run expands those itself.)
           Quickshell.execDetached(["sh", "-c",
-            'w=\'tail --pid="$1" -s 0.2 -f /dev/null 2>/dev/null; hyprctl repl "$2" >/dev/null 2>&1\'; '
+            'w=\'while ps -o stat= -p "$1" | grep -qv Z; do sleep 0.2; done; '
+            + 'hyprctl repl "$2" >/dev/null 2>&1\'; '
             + 'command -v systemd-run >/dev/null && exec systemd-run --user --scope --quiet --collect -- sh -c "$w" "$0" "$1" "$2"; '
             + 'exec sh -c "$w" "$0" "$1" "$2"',
             "skwd-wall-restore", hider._qsPid, lua])
