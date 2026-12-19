@@ -1,6 +1,8 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Effects
+import Quickshell
+import Quickshell.Io
 import ".."
 import "../services"
 
@@ -18,22 +20,56 @@ Item {
   property bool editing: false
   property bool confirmDelete: false
   property bool confirmUpscale: false
+  property bool confirmWiden: false
   property string hoverLabel: ""
 
-  function reset() { tagInput.focus = false; editing = false; confirmDelete = false; confirmUpscale = false; hoverLabel = ""; tagInput.text = "" }
+  function reset() { tagInput.focus = false; editing = false; confirmDelete = false; confirmUpscale = false; confirmWiden = false; widenNote = null; hoverLabel = ""; tagInput.text = "" }
 
   // upscale (pictures): the first click asks the script what it would do, the second does it
   readonly property var _up: flip ? flip.upscaler : null
   readonly property bool canUpscale: !!_up && !!it && it.type === "static"
   readonly property bool upscaling: canUpscale && _up.busy[it.path] === true
   readonly property var upNote: canUpscale ? (_up.notes[it.path] || null) : null
+  // widen (yoake: Config.yoakeWiden names its command): a portrait picture shown as it is on portrait screens
+  // and widened (FLUX Outpainting, which costs) on landscape ones. The first click asks the command what it
+  // would do and cost, the second starts it in the background; the command notifies if it fails.
+  readonly property var _meta: flip ? flip._meta : null
+  readonly property bool canWiden: Config.yoakeWiden !== "" && !!it && it.type === "static"
+    && !(_meta && _meta.width > 0 && _meta.width >= _meta.height)
+  property var widenNote: null
+  Process {
+    id: widenCheck
+    property string forPath: ""
+    stdout: StdioCollector { id: widenOut }
+    stderr: StdioCollector { id: widenErr }
+    onExited: function(code) {
+      if (!cb.it || cb.it.path !== forPath) return
+      cb.widenNote = code === 0 ? { ok: true, text: widenOut.text.trim() }
+        : { ok: false, text: widenErr.text.trim() || "Can't widen this picture" }
+    }
+  }
+  function widen() {
+    if (!confirmWiden) {
+      confirmWiden = true; confirmUpscale = false; confirmDelete = false; widenNote = null
+      widenCheck.forPath = it.path
+      widenCheck.command = [Config.yoakeWiden, "widen", "--check", it.path]
+      widenCheck.running = true
+      return
+    }
+    if (!widenNote || !widenNote.ok) return
+    Quickshell.execDetached([Config.yoakeWiden, "widen", it.path])
+    flip.action("toast", { text: "Widening " + it.name + " for the landscape screens… (about 30 s)" })
+    flip.action("widen", it)          // closes the card, like Apply
+  }
   readonly property bool customSort: !!flip && !!flip.service && flip.service.sortMode === "custom"
   readonly property string statusText: confirmDelete ? "Click again to delete permanently"
     : upscaling ? "Upscaling…"
     : confirmUpscale ? (!upNote ? "Checking…" : upNote.ok ? "Click again to upscale  " + upNote.text : upNote.text)
+    : confirmWiden ? (!widenNote ? "Checking…" : widenNote.ok ? "Click again to widen  " + widenNote.text : widenNote.text)
     : hoverLabel
-  readonly property color statusColor: confirmDelete || (confirmUpscale && upNote && !upNote.ok) ? danger
-    : confirmUpscale || upscaling ? accent : dimText
+  readonly property color statusColor: confirmDelete || (confirmUpscale && upNote && !upNote.ok)
+      || (confirmWiden && widenNote && !widenNote.ok) ? danger
+    : confirmUpscale || upscaling || confirmWiden ? accent : dimText
 
   readonly property color textCol: colors ? colors.surfaceText : "#e4e4e6"
   readonly property color dimText: colors ? colors.alpha(colors.surfaceText, 0.66) : "#a8a8ab"
@@ -302,9 +338,15 @@ Item {
           filled: cb.confirmUpscale && !!cb.upNote && cb.upNote.ok
           onClicked: {
             if (cb.upscaling) return
-            if (!cb.confirmUpscale) { cb.confirmUpscale = true; cb.confirmDelete = false; cb.flip.action("upscale-check", cb.it); return }
+            if (!cb.confirmUpscale) { cb.confirmUpscale = true; cb.confirmDelete = false; cb.confirmWiden = false; cb.flip.action("upscale-check", cb.it); return }
             if (cb.upNote && cb.upNote.ok) cb.flip.action("upscale", cb.it)
           }
+        }
+        IconButton {
+          visible: cb.canWiden
+          icon: "\u{f084e}"; label: "Widen for landscape screens (FLUX)…"
+          filled: cb.confirmWiden && !!cb.widenNote && cb.widenNote.ok
+          onClicked: cb.widen()
         }
         IconButton {
           visible: cb.customSort
@@ -329,7 +371,7 @@ Item {
           icon: "\u{f0a7a}"; label: "Delete permanently…"; tint: cb.danger
           armed: cb.confirmDelete
           onClicked: {
-            if (!cb.confirmDelete) { cb.confirmDelete = true; cb.confirmUpscale = false; return }
+            if (!cb.confirmDelete) { cb.confirmDelete = true; cb.confirmUpscale = false; cb.confirmWiden = false; return }
             cb.flip.action("delete", cb.it)
           }
         }
