@@ -1,5 +1,6 @@
 pragma ComponentBehavior: Bound
 import QtQuick
+import QtQuick.Controls
 
 // The sort, in the dock's filter bar: a chip with the current order that opens a short list
 // above it. "Custom" is the order you arranged (shift + ←/→ moves the selected wallpaper,
@@ -47,24 +48,29 @@ Item {
   on_HoveredChanged: if (_hovered) leaveTimer.stop(); else if (open) leaveTimer.restart()
   Timer { id: leaveTimer; interval: 700; onTriggered: sm.open = false }
 
-  Rectangle {
+  // A Popup, drawn in the window's overlay: as a plain child it stuck out above the dock, and Qt (6.12) doesn't
+  // deliver clicks to the part of a child outside its parents' bounds, so they went to the wallpapers under it.
+  Popup {
     id: list
-    visible: opacity > 0
-    opacity: sm.open ? 1 : 0
-    Behavior on opacity { NumberAnimation { duration: 120 } }
-    anchors.bottom: chip.top; anchors.bottomMargin: 8
-    anchors.horizontalCenter: chip.horizontalCenter
-    width: col.implicitWidth + 12
-    height: col.implicitHeight + 12
-    radius: 12
-    color: sm.colors ? sm.colors.alpha(sm.colors.surface, 0.96) : "#f0131315"
-    border.width: 1
-    border.color: sm.colors ? sm.colors.alpha(sm.colors.outline, 0.25) : "#33ffffff"
-    HoverHandler { id: listHover }
+    parent: chip
+    visible: sm.open
+    onClosed: sm.open = false
+    closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutsideParent
+    padding: 6
+    x: (chip.width - width) / 2
+    y: -height - 8
+    enter: Transition { NumberAnimation { property: "opacity"; from: 0; to: 1; duration: 120 } }
+    exit: Transition { NumberAnimation { property: "opacity"; from: 1; to: 0; duration: 120 } }
+    background: Rectangle {
+      radius: 12
+      color: sm.colors ? sm.colors.alpha(sm.colors.surface, 0.96) : "#f0131315"
+      border.width: 1
+      border.color: sm.colors ? sm.colors.alpha(sm.colors.outline, 0.25) : "#33ffffff"
+      HoverHandler { id: listHover }
+    }
 
-    Column {
+    contentItem: Column {
       id: col
-      x: 6; y: 6
       spacing: 2
       Repeater {
         model: sm.sorts
@@ -107,7 +113,7 @@ Item {
             }
           }
           HoverHandler { id: rowHover; cursorShape: Qt.PointingHandCursor }
-          TapHandler { onTapped: sm.choose(row.modelData.v) }
+          MouseArea { anchors.fill: parent; onClicked: sm.choose(row.modelData.v) }
         }
       }
     }
