@@ -18,6 +18,7 @@ fi
 python3 -I "$DIR/wallhaven_tags_test.py" 2>&1 | tail -1 | grep -q "^OK" || { echo "FAIL wallhaven_tags_test.py"; code=1; }
 python3 -I "$DIR/wallfx_caelestia_test.py" 2>&1 | tail -1 | grep -q "^OK" || { echo "FAIL wallfx_caelestia_test.py"; code=1; }
 python3 -I "$DIR/wallfx_noctalia_test.py" 2>&1 | tail -1 | grep -q "^OK" || { echo "FAIL wallfx_noctalia_test.py"; code=1; }
+python3 -I "$DIR/wallfx_count_test.py" 2>&1 | tail -1 | grep -q "^OK" || { echo "FAIL wallfx_count_test.py"; code=1; }
 python3 -I "$DIR/clear_covers_test.py" 2>&1 | tail -1 | grep -q "^OK" || { echo "FAIL clear_covers_test.py"; code=1; }
 python3 -I "$DIR/steam_thumbs_test.py" 2>&1 | tail -1 | grep -q "^OK" || { echo "FAIL steam_thumbs_test.py"; code=1; }
 sh "$DIR/upscale_test.sh" | tail -1 | grep -q "^OK" || { echo "FAIL upscale_test.sh"; code=1; }

@@ -530,7 +530,7 @@ def daemon_apply_we(we_id, screens, extra=None):
     """wall.apply for a Wallpaper Engine scene on SCREENS (the daemon renders a scene only on
     the screens it is given)."""
     params = {"type": "we", "we_id": str(we_id), "screens": list(screens), **_audio(extra)}
-    return subprocess.run(["skwd", "wall", "apply", json.dumps(params)], capture_output=True).returncode == 0
+    return _wall_apply(params)
 
 
 def daemon_apply(img, outputs, extra=None):
@@ -541,8 +541,82 @@ def daemon_apply(img, outputs, extra=None):
     params.update({"type": "video", "path": video} if video else {"type": "static", "path": img})
     if outputs:
         params["outputs"] = outputs
-    return subprocess.run(["skwd", "wall", "apply", json.dumps(params)],
-                          capture_output=True).returncode == 0
+    return _wall_apply(params)
+
+
+def _wall_apply(params):
+    """skwd wall apply, without the daemon's count of it (see count_pick)."""
+    before = _apply_counts()
+    try:
+        return subprocess.run(["skwd", "wall", "apply", json.dumps(params)], capture_output=True).returncode == 0
+    finally:
+        _uncount(before)
+
+
+# ── the picker's "applied N times" (its card tag and the "Most used" sort): skwd-daemon's meta.apply_count ──
+# The daemon counts every wall.apply, under the file's name without its extension, while it keeps a picture or
+# video under its full name: those were never counted, and a scene put back after the daemon restarted (wallsync
+# does that) counted once more each time. Noctalia draws pictures without the daemon at all. So wallfx keeps the
+# count: a change picked by hand (`wallfx apply`) counts once, whatever it took, and the daemon's own counting is
+# taken back around every wall.apply.
+SKWD_DB = os.path.join(os.environ.get("XDG_DATA_HOME") or os.path.join(HOME, ".local", "share"),
+                       "skwd-daemon", "daemon.sqlite")
+
+
+def _db_do(fn):
+    """FN(connection) on skwd-daemon's database, committed; None when it can't be opened or used."""
+    if not os.path.isfile(SKWD_DB):
+        return None
+    try:
+        import sqlite3
+        con = sqlite3.connect(SKWD_DB, timeout=3)
+        try:
+            with con:
+                return fn(con)
+        finally:
+            con.close()
+    except Exception:
+        return None
+
+
+def _apply_counts():
+    """{key: apply_count} of every counted wallpaper, or None."""
+    return _db_do(lambda con: dict(con.execute("SELECT key, apply_count FROM meta WHERE apply_count > 0")))
+
+
+def _uncount(before):
+    """Take back whatever the daemon counted since BEFORE (_apply_counts)."""
+    if before is None:
+        return
+    def undo(con):
+        now = dict(con.execute("SELECT key, apply_count FROM meta WHERE apply_count > 0"))
+        for key, n in now.items():
+            if n > before.get(key, 0):
+                con.execute("UPDATE meta SET apply_count = MAX(0, apply_count - ?) WHERE key = ?",
+                            (n - before.get(key, 0), key))
+    _db_do(undo)
+
+
+def pick_key(img, extra):
+    """The daemon's key for what `wallfx apply IMG --extra EXTRA` shows: a scene's Workshop id, else the picture's
+    or video's file name (a Workshop video's is its id: found by its file)."""
+    we = (extra or {}).get("_we")
+    if we:
+        return str(we)
+    f = (extra or {}).get("_video") or img
+    if not f:
+        return None
+    row = _db_do(lambda con: con.execute("SELECT key FROM meta WHERE key = ? OR video_file = ? LIMIT 1",
+                                         (os.path.basename(f), f)).fetchone())
+    return row[0] if row else None
+
+
+def count_pick(img, extra):
+    """One more apply of what `wallfx apply IMG --extra EXTRA` just showed."""
+    key = pick_key(img, extra)
+    if key:
+        _db_do(lambda con: con.execute("UPDATE meta SET apply_count = COALESCE(apply_count, 0) + 1 WHERE key = ?",
+                                       (key,)))
 
 
 def _running(*names):
@@ -1703,6 +1777,8 @@ def main(argv):
         rest = rest[:i] + rest[i + 2:]
     if cmd == "apply":
         code = apply(rest[0], rest[1:], extra)
+        if code == 0:
+            count_pick(rest[0], extra)
         # Newly added wallpapers (wallhaven downloads) get cut out in the
         # background, so the next change to them doesn't wait.
         if os.fork() == 0:
