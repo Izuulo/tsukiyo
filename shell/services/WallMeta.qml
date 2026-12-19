@@ -69,6 +69,7 @@ Singleton {
     readonly property var wallhavenEntries: Wallhaven.results.map(r => ({
                 path: r.thumb,
                 full: r.full,
+                orig: r.thumbOrig,
                 relativePath: "", // no resolution / category label under the thumbnail
                 resolution: r.resolution,
                 stats: r,
@@ -367,6 +368,83 @@ print(json.dumps(out))`, Workshop.weDir]
 
     Process {
         id: favProc
+    }
+
+    // tsukiyo: full-size stills for the strip's video / scene cards (`wallfx stills`: the video's frame, the
+    // scene rendered at screen size, else its Workshop preview), so a card isn't a 640×360 thumbnail of a
+    // square preview. still(entry) is "" until wallfx answers (then `stills` changes and bindings follow).
+    property var stills: ({})
+    property var stillPending: ({})
+
+    function still(e: var): string {
+        if (!e || (e.type !== "video" && e.type !== "we"))
+            return "";
+        const k = e.weId ? "we:" + e.weId : (e.file || e.key || "");
+        if (!k)
+            return "";
+        const s = stills[k];
+        if (s !== undefined)
+            return s;
+        // asked outside the binding that called this (it reads / starts the process)
+        if (!stillPending[k]) {
+            stillPending[k] = true;
+            Qt.callLater(root.askStill, k, e.file || "", e.weId ? String(e.weId) : "");
+        }
+        return "";
+    }
+
+    function askStill(k: string, file: string, weId: string): void {
+        if (stillProc.deaths >= 2)
+            return;
+        const req = {
+            key: k
+        };
+        if (file)
+            req.video = file;
+        if (weId)
+            req.we = weId;
+        const line = JSON.stringify(req) + "\n";
+        if (stillProc.running)
+            stillProc.write(line);
+        else {
+            stillProc.queued += line;
+            stillProc.running = true;
+        }
+    }
+
+    Process {
+        id: stillProc
+
+        property string queued: ""
+        property int deaths: 0
+
+        stdinEnabled: true
+        command: ["sh", "-c", `for f in "$WALLFX" "$(realpath "$1" 2>/dev/null)/../wallpaper/wallfx/wallfx" \
+"$HOME/tsukiyo/wallpaper/wallfx/wallfx" "$(command -v wallfx)"; do
+  [ -n "$f" ] && [ -x "$f" ] && exec nice -n 10 "$f" stills
+done
+exit 127`, "sh", Quickshell.shellDir]
+        stdout: SplitParser {
+            onRead: data => {
+                try {
+                    const a = JSON.parse(data);
+                    const next = Object.assign({}, root.stills);
+                    next[a.key] = a.still || "";
+                    delete root.stillPending[a.key];
+                    root.stills = next;
+                } catch (e) {}
+            }
+        }
+        onStarted: {
+            if (queued) {
+                stillProc.write(queued);
+                queued = "";
+            }
+        }
+        onExited: {
+            root.stillPending = {};
+            deaths++;
+        }
     }
 
     // wallfx: $WALLFX, else this repo's copy (wallpaper/wallfx, next to shell/), else ~/tsukiyo's, else PATH.

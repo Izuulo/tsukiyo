@@ -187,6 +187,7 @@ Singleton {
                         id: i.id,
                         full: i.path,
                         thumb: i.thumbs?.large ?? i.thumbs?.small ?? "",
+                        thumbOrig: i.thumbs?.original ?? "", // the only thumbnail in the picture's own shape (large is a 16:9 crop)
                         resolution: i.resolution ?? "",
                         category: i.category ?? "",
                         purity: i.purity ?? "",

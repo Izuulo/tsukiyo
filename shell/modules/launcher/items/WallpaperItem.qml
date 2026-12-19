@@ -80,9 +80,10 @@ Item {
             fontStyle: Tokens.font.icon.builders.extraLarge.scale(2).weight(Font.DemiBold).build()
         }
 
+        // a video / scene: its full-size still once wallfx has it (WallMeta.still), the thumbnail until then
         CachingImage {
             anchors.fill: parent
-            path: root.modelData.path
+            path: WallMeta.still(root.modelData) || root.modelData.path
             smooth: !root.PathView.view.moving
             sourceSize: {
                 const dpr = (QsWindow.window as QsWindow)?.devicePixelRatio ?? 1;

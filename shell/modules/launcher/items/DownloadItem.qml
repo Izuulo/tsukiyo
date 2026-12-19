@@ -1,4 +1,5 @@
 import QtQuick
+import Quickshell
 import Caelestia.Config
 import qs.components
 import qs.services
@@ -44,6 +45,33 @@ Item {
             fillMode: Image.PreserveAspectCrop
             source: root.modelData.path
             sourceSize.width: thumb.width * 2
+        }
+
+        // tsukiyo: the full Wallhaven picture, decoded at the card's size, once the card has been the picked
+        // one for a moment (Wallhaven's thumbnail is 432 px wide); it stays once it has loaded
+        Image {
+            id: fullImg
+
+            property bool want: false
+
+            anchors.fill: parent
+            asynchronous: true
+            fillMode: Image.PreserveAspectCrop
+            source: want ? (root.modelData.full ?? "") : ""
+            sourceSize.width: Math.ceil(thumb.width * ((QsWindow.window as QsWindow)?.devicePixelRatio ?? 1) * 1.25)
+            opacity: status === Image.Ready ? 1 : 0
+
+            Behavior on opacity {
+                Anim {
+                    type: Anim.DefaultEffects
+                }
+            }
+
+            Timer {
+                interval: 400
+                running: root.current && !fullImg.want && !!root.modelData.full
+                onTriggered: fullImg.want = true
+            }
         }
 
         // ✓ in the folder, hourglass while it comes, ! failed (click Download to retry); nothing when not yet saved
