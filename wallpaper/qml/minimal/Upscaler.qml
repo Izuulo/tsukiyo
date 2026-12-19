@@ -1,4 +1,5 @@
 import QtQuick
+import Quickshell
 import Quickshell.Io
 import ".."
 import "../services"
@@ -58,6 +59,13 @@ QtObject {
     })
   }
 
+  // run() as a process of its own, for when the picker closes (and quits) right after: the script reports its
+  // progress to the bar and notifies when it's done
+  function runDetached(it) {
+    if (!it || !it.path || busy[it.path]) return
+    if (previewMode) { toast("Preview mode: would upscale " + it.name); return }
+    Quickshell.execDetached([script, "--key", it.name, it.path])
+  }
   function run(it) {
     if (!it || !it.path || busy[it.path]) return
     if (previewMode) { toast("Preview mode: would upscale " + it.name); return }
