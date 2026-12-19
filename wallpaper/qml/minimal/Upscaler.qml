@@ -64,7 +64,11 @@ QtObject {
   function runDetached(it) {
     if (!it || !it.path || busy[it.path]) return
     if (previewMode) { toast("Preview mode: would upscale " + it.name); return }
-    Quickshell.execDetached([script, "--key", it.name, it.path])
+    // in a systemd scope of its own: the picker runs inside skwd-daemon.service, and restarting that (Steam
+    // quitting does) would kill the upscale with it
+    Quickshell.execDetached(["sh", "-c",
+      'command -v systemd-run >/dev/null && exec systemd-run --user --scope --quiet --collect -- "$@"; exec "$@"',
+      "sh", script, "--key", it.name, it.path])
   }
   function run(it) {
     if (!it || !it.path || busy[it.path]) return
