@@ -26,7 +26,7 @@ Item {
   property var scene                       // MinimalScene: model, service, cfg, currentPath ...
   readonly property var cfg: scene ? scene.cfg : null
   readonly property string current: cfg ? cfg.view : "grid"
-  signal picked(string id)                 // a view (or "caelestia")
+  signal picked(string id)                 // a view
   signal closeRequested()
 
   implicitWidth: Math.min(1260, scene ? scene.width - 160 : 1260)
@@ -399,42 +399,6 @@ Item {
           else if (v.currentIndex <= 1) dir = 1
           v.keyboardNav = true
           v.navigate(dir > 0 ? "right" : "left")
-        }
-      }
-
-      // the Caelestia strip: a strip of cards along the bottom of a screen
-      Column {
-        visible: !!vs.focused && !!vs.focused.external
-        anchors.centerIn: parent
-        spacing: 18
-        Text {
-          anchors.horizontalCenter: parent.horizontalCenter
-          text: "\u{f10a9}"
-          font.family: vs.colors ? vs.colors.iconFont : "Symbols Nerd Font"
-          font.pixelSize: 64
-          color: vs._a(vs._text, 0.7)
-        }
-        Row {
-          anchors.horizontalCenter: parent.horizontalCenter
-          spacing: 10
-          Repeater {
-            model: Math.min(5, mini.count)
-            Rectangle {
-              required property int index
-              width: index === 2 ? 150 : 104; height: index === 2 ? 84 : 58
-              anchors.verticalCenter: parent.verticalCenter
-              radius: 10
-              clip: true
-              color: "#333"
-              Image {
-                anchors.fill: parent
-                source: mini.get(parent.index) && mini.get(parent.index).thumb ? "file://" + mini.get(parent.index).thumb : ""
-                fillMode: Image.PreserveAspectCrop
-                sourceSize.width: 300
-                asynchronous: true
-              }
-            }
-          }
         }
       }
     }

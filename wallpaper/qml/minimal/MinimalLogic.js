@@ -38,11 +38,8 @@ function _keys(v, dflt) {
 //              { key, label, type: "number"|"bool"|"choice", def, from, to, step, choices: [[value, label], ...] }
 //   zoom     { key, dir }: the number param ctrl + wheel / ctrl +/- steps (dir -1: a bigger value
 //            makes cards smaller, e.g. columns)
-//   external true: not a QML view, the switcher hands off (only "caelestia": back to the shell's strip)
+//   external true: not a QML view, the switcher hands off (none at the moment)
 var VIEW_REGISTRY = [
-  { id: "caelestia", label: "Caelestia", group: "Strip", external: true,
-    desc: "The shell's wallpaper strip, with downloads and the Scene panel" },
-
   { id: "coverflow", label: "Coverflow", file: "CoverflowView.qml", group: "Strip",
     desc: "Slanted cards tucking in behind the centre one" },
   { id: "filmstrip", label: "Filmstrip", file: "FilmstripView.qml", group: "Strip",
@@ -225,7 +222,7 @@ function normalizeConfig(data) {
       effects: _bool(r.effects, true),
       audio: _bool(r.audio, true),
       settings: true,         // always reachable, otherwise there is no way back
-      views: true             // the view switcher (and the way back to the Caelestia strip)
+      views: true             // the view switcher
     },
     // hide all windows while open (Hyprland: switch to empty workspaces; elsewhere: cover the screens)
     // the search / filter dock on the bottom edge hides until / or the cursor reaches the edge
