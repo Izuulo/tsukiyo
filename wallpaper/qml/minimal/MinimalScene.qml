@@ -229,7 +229,6 @@ FocusScope {
   function pickView(id) {
     sheet = ""
     scene.forceActiveFocus()
-    if (id === "caelestia") { backToCaelestia(); return }
     if (L.VIEWS.indexOf(id) < 0) return
     if (id !== cfg.view) Config.saveKey("minimalUi.view", id)
   }
@@ -257,16 +256,6 @@ FocusScope {
     Config.saveKey("minimalUi.view", id)
     toast(L.VIEW_LABELS[id])
   }
-  // Close, then open the Caelestia shell's wallpaper strip once our window is gone: the shell
-  // brings its frame back when the picker's layer closes and drops any drawer opened before.
-  function backToCaelestia() {
-    if (previewMode) { toast("Preview mode: would open the Caelestia strip"); return }
-    Quickshell.execDetached(["sh", "-c",
-      'for i in $(seq 40); do hyprctl layers -j 2>/dev/null | grep -q \'"namespace": *"skwd-wall-minimal"\' || break; sleep 0.1; done; '
-      + 'sleep 0.15; qs -c caelestia ipc call launcher wallpaper'])
-    closeRequested()
-  }
-
   function closeTop() {
     if (help) { help = false; return true }
     if (peek) { peek = false; return true }
@@ -407,7 +396,6 @@ FocusScope {
       return
     }
     if (!ctrl && e.key === Qt.Key_V) { trigger("views"); e.accepted = true; return }
-    if (!ctrl && e.key === Qt.Key_C) { backToCaelestia(); e.accepted = true; return }
     if (!ctrl && e.key === Qt.Key_P) { if (view && view.currentItem) peek = true; e.accepted = true; return }
     if ((e.key === Qt.Key_I && !ctrl) || e.key === Qt.Key_Menu) {
       flipCurrent()
@@ -509,6 +497,17 @@ FocusScope {
     height: parent.height
     x: scene.railRight ? parent.width - width : 0
     HoverHandler { id: edgeHover }
+  }
+  // where the hidden rail is (like the dock's handle)
+  Rectangle {
+    z: 6
+    visible: scene.railAutoHide && !scene.modal
+    opacity: scene.railShown ? 0 : 0.55
+    Behavior on opacity { NumberAnimation { duration: 180 } }
+    width: 4; height: 56; radius: 2
+    anchors.verticalCenter: parent.verticalCenter
+    x: scene.railRight ? parent.width - 9 : 5
+    color: scene.colors ? scene.colors.surfaceText : "white"
   }
 
   // side panels share one slot; x mirrors for a right-hand rail
@@ -1046,7 +1045,7 @@ FocusScope {
       ["Search", [["/  /  ctrl F", "search names and tags"], ["arrows (while typing)", "keep browsing"],
                   ["↵ (while typing)", "apply the selection"], ["tab  /  esc", "leave the field"], ["ctrl X", "clear all filters"]]],
       ["Views", [["v", "views menu"], ["tab  /  shift tab", "next / previous view"], ["ctrl +  ctrl −", "bigger / smaller cards"],
-                 ["ctrl wheel", "bigger / smaller cards"], ["c", "back to the Caelestia strip"]]],
+                 ["ctrl wheel", "bigger / smaller cards"]]],
       ["Tools", [["f", "library filters"], ["w", "Wallhaven"], ["s", "Steam Workshop"], ["e", "effects"],
                  ["a", "audio"], [",", "settings"], ["esc", "close what's open, then the picker"]]]
     ]
