@@ -102,7 +102,7 @@ or `Super+Shift+T`.
 
 Hyprland borders · Caelestia's shell · kitty · Neovim · GTK 3/4 · Qt (Kvantum, qt6ct) · fastfetch · btop · cava ·
 starship · Spotify (spicetify) · Brave · Obsidian · Luciole · Tankobon · the lock screen and greeter · the Wooting
-keyboard's RGB (`tm wooting on`).
+keyboard's RGB (`tm wooting on`, or `tm wooting fn` to see the Fn layer's own colours while Fn is held).
 
 Templates are in [`themes/matugen/templates/`](themes/matugen/templates).
 

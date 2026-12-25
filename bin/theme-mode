@@ -9,8 +9,9 @@
 #   still the colour setting above. Bare `--wallpaper` = status.
 #   auto on  = a wallpaper change picks light or dark by the picture (Caelestia's "smart" scheme)
 #   auto off = the mode stays what you set, whatever the wallpaper. Same switch as Nexus > Services.
-# theme-mode wooting [on|off|toggle|status]  (also: kb)
+# theme-mode wooting [on|fn|off|cycle|toggle|status]  (also: kb)
 #   Wooting keyboard RGB follows the theme accent, or goes back to its own profile (bin/wooting-sync)
+#   fn = follows it, but holding Fn shows the Fn layer's own colours; cycle = on -> fn -> off
 # Bound to Super+Shift+T (toggle). Re-colours everything at once via recolour.py.
 set -euo pipefail
 case "${1:-}" in
@@ -22,7 +23,7 @@ case "${1:-}" in
 esac
 # Under Caelestia (no yomichi recolour.py behind ~/.config/hypr) the same two modes are Caelestia's dynamic scheme:
 # mono = the monochrome variant, wallpaper = tonalspot (what bin/caelestia-look-init sets). Its own state is the variant.
-USAGE="usage: theme-mode [mono|wallpaper|toggle|status] | mode [light|dark|toggle|status] | --wallpaper [status|auto on|off|toggle|status] | wooting [on|off|toggle|status]"
+USAGE="usage: theme-mode [mono|wallpaper|toggle|status] | mode [light|dark|toggle|status] | --wallpaper [status|auto on|off|toggle|status] | wooting [on|fn|off|cycle|toggle|status]"
 if [ ! -x "$HOME/.config/hypr/scripts/recolour.py" ] && command -v caelestia >/dev/null 2>&1; then
     scheme_mode() { caelestia scheme get 2>/dev/null | sed -n 's/^ *Mode: *//p' | head -1; }
     # `caelestia scheme set` rewrites ~/.config/hypr/scheme/current.lua, and Hyprland's autoreload then reloads the whole
