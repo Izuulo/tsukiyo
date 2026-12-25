@@ -12,22 +12,38 @@ def report(*keys):
     return bytes.fromhex("".join(keys)).ljust(64, b"\0")
 
 
-class FnTouched(unittest.TestCase):
+class FnDown(unittest.TestCase):
     def test_registered(self):
         for key in ("ac09918f", "ac0951c3", "ac09519f"):
-            self.assertTrue(ws.fn_touched(report(key)), key)
+            self.assertTrue(ws.fn_down(report(key)), key)
 
-    def test_touched_before_it_registers(self):
-        for key in ("ac099023", "ac091026", "ac09d037"):
-            self.assertTrue(ws.fn_touched(report(key)), key)
+    def test_touched_but_not_registered(self):
+        self.assertFalse(ws.fn_down(report("ac099023")))
 
     def test_other_keys(self):
-        self.assertFalse(ws.fn_touched(report()))
-        self.assertFalse(ws.fn_touched(report("b04f4104")))   # right arrow
-        self.assertFalse(ws.fn_touched(report("64090180")))   # F is 0x009: the same low byte as Fn's 0x409
+        self.assertFalse(ws.fn_down(report()))
+        self.assertFalse(ws.fn_down(report("b04f4104")))   # right arrow
+        self.assertFalse(ws.fn_down(report("64090180")))   # F is 0x009: the same low byte as Fn's 0x409
 
     def test_fn_after_another_key(self):
-        self.assertTrue(ws.fn_touched(report("b04f4104", "ac09918f")))
+        self.assertTrue(ws.fn_down(report("b04f4104", "ac09918f")))
+
+
+class LayerColours(unittest.TestCase):
+    # GetRgbLayer's answer for the Fn layer's top three rows: F11 and F12 white, Print Screen to Pause green, ...
+    TOP = bytes.fromhex("0a1e0a1c000000000000000000000000ffff03ffff03e00fe00fe00f00000000"
+                        "0a1f0a1d00e0ff03e0ff03e0ff03e0ff03000000000000000000001f1f00000000"
+                        "0a170a150000000000000000000000000000001f1f00000000")
+
+    def test_rows(self):
+        rows = ws.colour_rows(self.TOP)
+        self.assertEqual([len(r) for r in rows], [21, 21, 21])
+        self.assertEqual({c: v for c, v in enumerate(rows[0]) if v}, {12: 0xFFFF, 13: 0xFFFF, 14: 0x07E0, 15: 0x07E0, 16: 0x07E0})
+        self.assertEqual({c: v for c, v in enumerate(rows[1]) if v}, {1: 0xFFE0, 2: 0xFFE0, 3: 0xFFE0, 4: 0xFFE0, 15: 0x1F, 16: 0x1F})
+        self.assertEqual({c: v for c, v in enumerate(rows[2]) if v}, {15: 0x1F, 16: 0x1F})
+
+    def test_a_layer_without_colours(self):
+        self.assertEqual(ws.colour_rows(b""), [])
 
 
 class Modes(unittest.TestCase):

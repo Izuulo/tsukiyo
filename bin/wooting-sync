@@ -4,8 +4,9 @@
 apply   paint the keys from ~/.cache/yomichi/wooting.json (matugen writes it on every wallpaper change,
         then runs this as its post_hook). Does nothing while sync is off.
 on/off  turn the sync on (paints now) or off (hands the lighting back to the keyboard's own profile).
-fn      on, but while Fn is held the keyboard shows its own lighting, so the Fn layer's colours from Wootility
-        appear. The firmware can't do that itself: painted colours cover every layer.
+fn      on, but holding Fn shows the Fn layer's colours from Wootility. The firmware can't do that itself: painted
+        colours cover every layer, and handing the lighting back while Fn is held shows the main layer. So this reads
+        the Fn layer's colours out of the keyboard and paints them.
 cycle   on -> fn -> off -> on.
 toggle  flip between off and on. `tm wooting [on|fn|off|cycle|toggle|status]` runs all of these.
 watch   what `fn` runs in the background, as the systemd user unit wooting-fn: it reads the keyboard's analog
@@ -24,6 +25,7 @@ COLOURS = f"{HOME}/.cache/yomichi/wooting.json"            # written by matugen 
 WOOTING_VIDS = {0x31E3, 0x03EB}
 CFG_USAGE_PAGES = {0x1337: False, 0xFF55: True}            # usage page -> "multi report" (v3) protocol
 RAW_COLORS, RESET_ALL, COLOR_INIT = 11, 32, 33
+GET_PROFILE, GET_RGB_LAYER = 11, 57                       # read-only
 ROWS, COLS = 6, 21
 ANALOG_USAGE_PAGE = 0xFF53                                 # held keys and how far down they are, 4 bytes each
 UNIT = "wooting-fn"
@@ -63,13 +65,13 @@ def find_analog():
     return next((path for path, page in interfaces() if page == ANALOG_USAGE_PAGE), None)
 
 
-def fn_touched(report):
-    """Is Fn down at all, even before it registers as pressed? Each key that isn't fully up: position, code's low byte,
-    flags (bit 0 registered, bits 2-5 the code's high bits), depth. Fn is code 0x409; a 0 code ends the list."""
+def fn_down(report):
+    """Is Fn pressed? Each key that isn't fully up: position, code's low byte, flags (bit 0 pressed, bits 2-5 the code's
+    high bits), depth. Fn is code 0x409; a 0 code ends the list."""
     for i in range(0, len(report) - 3, 4):
         if report[i + 1] == 0:
             return False
-        if report[i + 1] == 0x09 and report[i + 2] & 0x3C == 0x10:
+        if report[i + 1] == 0x09 and report[i + 2] & 0x3D == 0x11:
             return True
     return False
 
@@ -93,14 +95,56 @@ def feature(fd, multi, cmd):
     drain(fd, 0.3)                                          # the keyboard answers each command; discard it
 
 
+def ask(fd, cmd, p3=0, p2=0, p1=0):
+    """-> the data the keyboard answers a read command with (b"" if it doesn't). Only the multi report protocol."""
+    fcntl.ioctl(fd, hidiocsfeature(8), bytearray([1, 0xD1, 0xDA, cmd, p3, p2, p1, 0]))
+    end = time.monotonic() + 0.3
+    while (left := end - time.monotonic()) > 0 and select.select([fd], [], [], left)[0]:
+        r = os.read(fd, 4096)
+        if r[1:4] == bytes([0xD1, 0xDA, cmd]):              # (another program's answers arrive here too)
+            return r[7:7 + (r[5] | r[6] << 8)] if r[4] == 0x88 else b""
+    return b""
+
+
+def varint(b, i):
+    v = shift = 0
+    while True:
+        v |= (b[i] & 0x7F) << shift
+        i, shift = i + 1, shift + 7
+        if b[i - 1] < 0x80:
+            return v, i
+
+
+def colour_rows(data):
+    """-> rows of RGB565 values from protobuf `repeated Row rows = 1`, Row = `repeated uint32 colors = 1 [packed]`."""
+    rows, i = [], 0
+    while i < len(data):
+        size, i = varint(data, i + 1)                       # (+ 1: the field's tag, 0x0a)
+        row, end = [], i + size
+        if size:
+            _, i = varint(data, i + 1)
+        while i < end:
+            v, i = varint(data, i)
+            row.append(v)
+        rows.append(row)
+    return rows
+
+
+def fn_layer(fd):
+    """-> the active profile's Fn layer as ROWS * COLS RGB565 values, or None if it has no colours of its own."""
+    slot = (ask(fd, GET_PROFILE) or b"\0")[0]
+    rows = [r for half in (0, 1) for r in colour_rows(ask(fd, GET_RGB_LAYER, slot, 1, half))]
+    grid = [v for r in rows for v in r]
+    return grid if [len(r) for r in rows] == [COLS] * ROWS and any(grid) else None
+
+
 def rgb565(hx):
     r, g, b = (int(hx.lstrip("#")[i:i + 2], 16) for i in (0, 2, 4))
     return (r & 0xF8) << 8 | (g & 0xFC) << 3 | (b & 0xF8) >> 3
 
 
-def paint(fd, multi, colour):
-    c = rgb565(colour)
-    data = c.to_bytes(2, "little") * (ROWS * COLS)
+def paint(fd, multi, grid):
+    data = b"".join(c.to_bytes(2, "little") for c in grid)
     if multi:   # report 5 (1022 bytes) is the smallest output report that fits the 252-byte matrix + header
         report = bytes([5, 0xD1, 0xDA, RAW_COLORS]) + data
         report += bytes(1023 - len(report))
@@ -154,7 +198,7 @@ def paint_wallpaper(fd, multi):
         print(f"wooting-sync: no colours in {COLOURS} yet (change the wallpaper once)", file=sys.stderr)
         return
     feature(fd, multi, COLOR_INIT)
-    paint(fd, multi, colour)
+    paint(fd, multi, [rgb565(colour)] * (ROWS * COLS))
 
 
 def hand_back(fd, multi):
@@ -190,15 +234,18 @@ def stop_watch():
 
 
 def watch():
-    """Hand the lighting back while Fn is down. That command always shows the main layer; the keyboard loads the Fn
-    layer's colours itself when the press registers. So it goes out as soon as Fn is touched, ahead of the press."""
     def follow(fd, multi):
         paint_wallpaper(fd, multi)                          # a keyboard that was just plugged in shows its own lighting
-        held = False
+        layer, held = fn_layer(fd), False
         while report := os.read(analog, 64):
-            if fn_touched(report) != held:
-                held = not held
-                (hand_back if held else paint_wallpaper)(fd, multi)
+            if fn_down(report) == held:
+                continue
+            held = not held
+            if held and layer:
+                paint(fd, multi, layer)
+            elif not held:
+                paint_wallpaper(fd, multi)
+                layer = fn_layer(fd)                        # changed in Wootility, or Fn just switched the profile
 
     while mode() == "fn":
         try:
@@ -214,8 +261,9 @@ def watch():
 
 
 def switch(m):
-    if m == "fn" and find_keyboard() and not find_analog():
-        print("wooting-sync: this keyboard doesn't report Fn", file=sys.stderr)
+    kb = find_keyboard()
+    if m == "fn" and kb and not (kb[1] and find_analog()):
+        print("wooting-sync: this keyboard's Fn key and layers can't be read", file=sys.stderr)
         return 1
     set_state(m)
     print(f"wooting: {SAYS[m]}")
