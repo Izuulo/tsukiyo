@@ -27,7 +27,7 @@ for cmd in tm theme-mode
     complete -c $cmd -n '__tm_at ""' -a mode       -d 'Light/dark: mode light|dark|toggle|status'
     complete -c $cmd -n '__tm_at ""' -a --wallpaper -d 'Wallpaper settings: status, auto on|off (also -w)'
     complete -c $cmd -n '__tm_at ""' -a auto       -d 'Shortcut for --wallpaper auto: should a wallpaper pick light/dark?'
-    complete -c $cmd -n '__tm_at ""' -a wooting    -d 'Wooting keyboard RGB follows the accent: on|off|toggle|status'
+    complete -c $cmd -n '__tm_at ""' -a wooting    -d 'Wooting keyboard RGB follows the accent: on|fn|off|cycle|toggle|status'
 
     # --- tm mode … ---
     complete -c $cmd -n '__tm_at "mode"' -a light  -d 'Light mode now'
@@ -47,7 +47,9 @@ for cmd in tm theme-mode
 
     # --- tm wooting … ---
     complete -c $cmd -n '__tm_at "(wooting|kb|keyboard)"' -a on     -d 'Keyboard RGB follows the theme accent'
+    complete -c $cmd -n '__tm_at "(wooting|kb|keyboard)"' -a fn     -d "Follows it, but holding Fn shows the Fn layer's colours"
     complete -c $cmd -n '__tm_at "(wooting|kb|keyboard)"' -a off    -d "Back to the keyboard's own profile"
+    complete -c $cmd -n '__tm_at "(wooting|kb|keyboard)"' -a cycle  -d 'on -> fn -> off -> on'
     complete -c $cmd -n '__tm_at "(wooting|kb|keyboard)"' -a toggle -d 'Flip on <-> off'
-    complete -c $cmd -n '__tm_at "(wooting|kb|keyboard)"' -a status -d 'Print whether it is on or off'
+    complete -c $cmd -n '__tm_at "(wooting|kb|keyboard)"' -a status -d 'Print on, fn or off'
 end

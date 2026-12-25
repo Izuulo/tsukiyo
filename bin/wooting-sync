@@ -1,25 +1,34 @@
 #!/usr/bin/env python3
-"""wooting-sync [apply|on|off|toggle|status] -> paint a Wooting keyboard in the wallpaper colours.
+"""wooting-sync [apply|on|fn|off|cycle|toggle|status] -> paint a Wooting keyboard in the wallpaper colours.
 
 apply   paint the keys from ~/.cache/yomichi/wooting.json (matugen writes it on every wallpaper change,
         then runs this as its post_hook). Does nothing while sync is off.
 on/off  turn the sync on (paints now) or off (hands the lighting back to the keyboard's own profile).
-toggle  flip it. `tm wooting [on|off|toggle|status]` runs this.
+fn      on, but while Fn is held the keyboard shows its own lighting, so the Fn layer's colours from Wootility
+        appear. The firmware can't do that itself: painted colours cover every layer.
+cycle   on -> fn -> off -> on.
+toggle  flip between off and on. `tm wooting [on|fn|off|cycle|toggle|status]` runs all of these.
+watch   what `fn` runs in the background, as the systemd user unit wooting-fn: it reads the keyboard's analog
+        reports, looks only for Fn in them and keeps nothing.
 
 Talks to the keyboard directly over hidraw, using the protocol of WootingKb/wooting-rgb-sdk, so no
 Wootility, OpenRGB or SDK library is needed. Access comes from system/udev/70-wooting.rules (uaccess).
 The colours stay until the keyboard is unplugged or the PC restarts; login runs wallpaper.sh --restore,
 which repaints them."""
-import fcntl, glob, json, os, select, sys
+import fcntl, glob, json, os, select, subprocess, sys, time
 
 HOME = os.path.expanduser("~")
-STATE = f"{HOME}/.local/state/yomichi/wooting-sync"        # "on" / "off"; missing = on
+STATE = f"{HOME}/.local/state/yomichi/wooting-sync"        # "on" / "fn" / "off"; missing = on
 COLOURS = f"{HOME}/.cache/yomichi/wooting.json"            # written by matugen (themes/matugen/templates/wooting.json)
 
 WOOTING_VIDS = {0x31E3, 0x03EB}
 CFG_USAGE_PAGES = {0x1337: False, 0xFF55: True}            # usage page -> "multi report" (v3) protocol
 RAW_COLORS, RESET_ALL, COLOR_INIT = 11, 32, 33
 ROWS, COLS = 6, 21
+ANALOG_USAGE_PAGE = 0xFF53                                 # held keys and how far down they are, 4 bytes each
+UNIT = "wooting-fn"
+SAYS = {"on": "following the wallpaper", "fn": "following the wallpaper, Fn shows its own colours",
+        "off": "keyboard's own lighting"}
 
 
 def usage_page(desc):
@@ -27,8 +36,8 @@ def usage_page(desc):
     return desc[1] | desc[2] << 8 if len(desc) >= 3 and desc[0] == 0x06 else None
 
 
-def find_keyboard():
-    """-> (hidraw path, multi_report) of the first Wooting config interface, or None."""
+def interfaces():
+    """-> (hidraw path, usage page) of every Wooting interface."""
     for d in sorted(glob.glob("/sys/class/hidraw/hidraw*")):
         try:
             uevent = open(f"{d}/device/uevent").read()
@@ -40,10 +49,29 @@ def find_keyboard():
             vid = int(hid_id.split(":")[1], 16)
         except (IndexError, ValueError):
             continue
-        page = usage_page(desc)
-        if vid in WOOTING_VIDS and page in CFG_USAGE_PAGES:
-            return "/dev/" + os.path.basename(d), CFG_USAGE_PAGES[page]
-    return None
+        if vid in WOOTING_VIDS:
+            yield "/dev/" + os.path.basename(d), usage_page(desc)
+
+
+def find_keyboard():
+    """-> (hidraw path, multi_report) of the first Wooting config interface, or None."""
+    return next(((path, CFG_USAGE_PAGES[page]) for path, page in interfaces() if page in CFG_USAGE_PAGES), None)
+
+
+def find_analog():
+    """-> hidraw path of the interface that reports held keys, or None."""
+    return next((path for path, page in interfaces() if page == ANALOG_USAGE_PAGE), None)
+
+
+def fn_touched(report):
+    """Is Fn down at all, even before it registers as pressed? Each key that isn't fully up: position, code's low byte,
+    flags (bit 0 registered, bits 2-5 the code's high bits), depth. Fn is code 0x409; a 0 code ends the list."""
+    for i in range(0, len(report) - 3, 4):
+        if report[i + 1] == 0:
+            return False
+        if report[i + 1] == 0x09 and report[i + 2] & 0x3C == 0x10:
+            return True
+    return False
 
 
 def hidiocsfeature(n):
@@ -101,11 +129,16 @@ def with_keyboard(action):
     return 0
 
 
-def is_on():
+def mode():
     try:
-        return open(STATE).read().strip() != "off"
+        v = open(STATE).read().strip()
     except OSError:
-        return True
+        return "on"
+    return v if v in ("off", "fn") else "on"
+
+
+def next_mode(m, has_analog):
+    return {"on": "fn" if has_analog else "off", "fn": "off", "off": "on"}[m]
 
 
 def set_state(v):
@@ -114,42 +147,98 @@ def set_state(v):
         f.write(v + "\n")
 
 
-def apply():
-    if not is_on():
-        return 0
+def paint_wallpaper(fd, multi):
     try:
         colour = json.load(open(COLOURS))["key"]
     except (OSError, ValueError, KeyError):
         print(f"wooting-sync: no colours in {COLOURS} yet (change the wallpaper once)", file=sys.stderr)
+        return
+    feature(fd, multi, COLOR_INIT)
+    paint(fd, multi, colour)
+
+
+def hand_back(fd, multi):
+    feature(fd, multi, RESET_ALL)
+
+
+def apply():
+    m = mode()
+    if m == "off":
+        return 0
+    if m == "fn":
+        start_watch()
+    return with_keyboard(paint_wallpaper)
+
+
+def watching():
+    return subprocess.run(["systemctl", "--user", "--quiet", "is-active", UNIT]).returncode == 0
+
+
+def start_watch():
+    """A unit of its own, so it outlives whatever ran this (matugen, under skwd-daemon) and only one ever runs."""
+    if watching():
+        return
+    r = subprocess.run(["systemd-run", "--user", "--quiet", "--collect", f"--unit={UNIT}",
+                        "--description=Wooting: the Fn layer's own colours while Fn is held", "--property=Restart=on-failure",
+                        os.path.abspath(__file__), "watch"], capture_output=True, text=True)
+    if r.returncode and not watching():                     # (another apply may have started it in between)
+        print(f"wooting-sync: can't start the Fn watcher: {r.stderr.strip()}", file=sys.stderr)
+
+
+def stop_watch():
+    subprocess.run(["systemctl", "--user", "--quiet", "stop", UNIT], stderr=subprocess.DEVNULL)
+
+
+def watch():
+    """Hand the lighting back while Fn is down. That command always shows the main layer; the keyboard loads the Fn
+    layer's colours itself when the press registers. So it goes out as soon as Fn is touched, ahead of the press."""
+    def follow(fd, multi):
+        paint_wallpaper(fd, multi)                          # a keyboard that was just plugged in shows its own lighting
+        held = False
+        while report := os.read(analog, 64):
+            if fn_touched(report) != held:
+                held = not held
+                (hand_back if held else paint_wallpaper)(fd, multi)
+
+    while mode() == "fn":
+        try:
+            analog = os.open(find_analog() or "", os.O_RDONLY)
+            try:
+                with_keyboard(follow)
+            finally:
+                os.close(analog)
+        except OSError:                                     # unplugged, or udev hasn't given access yet
+            pass
+        time.sleep(2)
+    return 0
+
+
+def switch(m):
+    if m == "fn" and find_keyboard() and not find_analog():
+        print("wooting-sync: this keyboard doesn't report Fn", file=sys.stderr)
         return 1
-
-    def go(fd, multi):
-        feature(fd, multi, COLOR_INIT)
-        paint(fd, multi, colour)
-    return with_keyboard(go)
-
-
-def reset():
-    return with_keyboard(lambda fd, multi: feature(fd, multi, RESET_ALL))
+    set_state(m)
+    print(f"wooting: {SAYS[m]}")
+    if m != "fn":
+        stop_watch()
+    return with_keyboard(hand_back) if m == "off" else apply()
 
 
 def main(arg):
     if arg == "status":
-        print("on" if is_on() else "off")
+        print(mode())
         return 0
     if arg == "toggle":
-        arg = "off" if is_on() else "on"
-    if arg == "on":
-        set_state("on")
-        print("wooting: following the wallpaper")
-        return apply()
-    if arg == "off":
-        set_state("off")
-        print("wooting: keyboard's own lighting")
-        return reset()
+        arg = "on" if mode() == "off" else "off"
+    if arg == "cycle":
+        arg = next_mode(mode(), find_analog() is not None)
+    if arg in SAYS:
+        return switch(arg)
     if arg == "apply":
         return apply()
-    print("usage: wooting-sync [apply|on|off|toggle|status]", file=sys.stderr)
+    if arg == "watch":
+        return watch()
+    print("usage: wooting-sync [apply|on|fn|off|cycle|toggle|status]", file=sys.stderr)
     return 2
 
 

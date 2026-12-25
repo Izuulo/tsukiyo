@@ -7,6 +7,7 @@ R=$(cd "$(dirname "$0")/.." && pwd); fail=0
 "$R/checks/check-execs.sh" || fail=1
 "$R/tests/greeter.test.sh" || fail=1     # the login command under greetd's rules, with kigae's session loop
 "$R/tests/qs-wrapper.test.sh" || fail=1  # bin/qs sends only Caelestia to upstream Quickshell
+python3 -I "$R/tests/wooting.test.py" >/dev/null 2>&1 || { echo "failed: python3 -I tests/wooting.test.py"; fail=1; }  # wooting-sync: Fn, modes
 node --test "$R"/tests/*.test.mjs "$R"/spotlight/tests/*.test.mjs >/dev/null 2>&1 \
   || { echo "node tests failed: node --test tests/*.test.mjs spotlight/tests/*.test.mjs"; fail=1; }
 # Personal details: e-mail addresses and LAN addresses. Upstream code (shell/) and third-party shaders are skipped;
