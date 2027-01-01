@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """wooting-sync [apply|on|fn|off|cycle|toggle|status] -> paint a Wooting keyboard in the wallpaper colours.
 
-apply   paint the keys from ~/.cache/yomichi/wooting.json (matugen writes it on every wallpaper change,
+apply   paint the keys from ~/.cache/tsukiyo/wooting.json (matugen writes it on every wallpaper change,
         then runs this as its post_hook). Does nothing while sync is off.
 on/off  turn the sync on (paints now) or off (hands the lighting back to the keyboard's own profile).
 fn      on, but holding Fn shows the Fn layer's colours from Wootility. The firmware can't do that itself: painted
@@ -19,8 +19,8 @@ which repaints them."""
 import fcntl, glob, json, os, select, subprocess, sys, time
 
 HOME = os.path.expanduser("~")
-STATE = f"{HOME}/.local/state/yomichi/wooting-sync"        # "on" / "fn" / "off"; missing = on
-COLOURS = f"{HOME}/.cache/yomichi/wooting.json"            # written by matugen (themes/matugen/templates/wooting.json)
+STATE = f"{HOME}/.local/state/tsukiyo/wooting-sync"        # "on" / "fn" / "off"; missing = on
+COLOURS = f"{HOME}/.cache/tsukiyo/wooting.json"            # written by matugen (themes/matugen/templates/wooting.json)
 
 WOOTING_VIDS = {0x31E3, 0x03EB}
 CFG_USAGE_PAGES = {0x1337: False, 0xFF55: True}            # usage page -> "multi report" (v3) protocol

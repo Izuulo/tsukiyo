@@ -80,12 +80,14 @@ a dim drawn there would blur the whole screen whenever it was darker than 30%.
 - for the tests: `node`, `jq`
 
 ## Install
-Part of the yomichi repo; from a checkout in `~/yomichi`:
-```
-./install.sh launcher   # links ~/.config/quickshell/spotlight to shell/launcher
-scripts/start.sh        # the daemon; Hyprland autostarts it
-```
-The Lumen plugin (`plugins/lumen`) is a relative symlink into `apps/lumen/integrations/spotlight/lumen` in this repo; `./install.sh lumen` builds the app.
+Part of tsukiyo: Caelestia's launcher hosts it, so nothing to start. To run it on its own, link this folder to
+`~/.config/quickshell/spotlight` and run `scripts/start.sh` (the daemon).
+
+Two plugins live in other repos and are relative symlinks; without that checkout Spotlight just skips the plugin:
+- `plugins/lumen` → `~/yoake/apps/lumen/integrations/spotlight/lumen` ([yoake](https://github.com/Izuulo/yoake));
+  `~/yoake/apps/lumen/scripts/lumen-install` builds the app.
+- `plugins/tallgrass` → `vendor/tallgrass` → `~/Documents/projects/tallgrass`. It imports `../../../../shell/launcher/core`,
+  which is what the link in `shell/launcher/` is for.
 
 ## Adding a plugin
 Make a folder `plugins/<id>/`. The daemon picks it up on its next start (`qs kill -c spotlight; qs -c spotlight -d -n`).

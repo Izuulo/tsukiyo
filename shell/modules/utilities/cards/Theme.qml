@@ -31,7 +31,7 @@ StyledRect {
     color: Colours.tPalette.m3surfaceContainer
 
     FileView {
-        path: `${Quickshell.env("XDG_STATE_HOME") || `${Paths.home}/.local/state`}/yomichi/wooting-sync`
+        path: `${Quickshell.env("XDG_STATE_HOME") || `${Paths.home}/.local/state`}/tsukiyo/wooting-sync`
         watchChanges: true
         printErrors: false
         onFileChanged: reload()

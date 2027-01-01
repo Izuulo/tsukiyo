@@ -186,7 +186,6 @@ hl.on("hyprland.start", function()
     hl.exec_cmd(home .. "/.local/bin/kigae splash in")
 end)
 hl.layer_rule({ match = { namespace = "kigae-switch" }, blur = true, animation = "fade" })   -- the overlay: glass over the wallpaper
-hl.bind("SUPER + CTRL + ALT + Y", hl.dsp.exec_cmd(home .. "/.local/bin/kigae switch yomichi"))   -- switch to the yomichi desktop (kigae; Super+Ctrl+Alt+T there comes back)
 
 -- ## Look
 -- kitty draws its own see-through background, so Hyprland keeps it opaque and its text stays crisp.
