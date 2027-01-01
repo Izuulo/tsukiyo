@@ -3,7 +3,7 @@
 # into .obsidian/themes/Kitty/ of every vault Obsidian knows about (~/.config/obsidian/obsidian.json).
 # Obsidian reloads the active theme when its file changes. Pick it once: Settings > Appearance > Themes > Kitty.
 dir="$(dirname "$(readlink -f "$0")")"
-css="$HOME/.cache/yomichi/obsidian-kitty.css"
+css="$HOME/.cache/tsukiyo/obsidian-kitty.css"
 vaults="$HOME/.config/obsidian/obsidian.json"
 [ -f "$css" ] && [ -f "$vaults" ] || exit 0
 python3 -c 'import json,sys; [print(v["path"]) for v in json.load(open(sys.argv[1]))["vaults"].values()]' "$vaults" |

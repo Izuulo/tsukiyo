@@ -10,18 +10,10 @@ post_hook   = "pgrep -x Hyprland >/dev/null && hyprctl reload >/dev/null"
 input_path  = "~/.config/matugen/templates/hyprlock-colors.conf"
 output_path = "~/.config/hypr/hyprlock-colors.conf"
 
-[templates.waybar]
-input_path  = "~/.config/matugen/templates/waybar-colors.css"
-output_path = "~/.config/waybar/colors.css"
-
 [templates.mako]
 input_path  = "~/.config/matugen/templates/mako-config"
 output_path = "~/.config/mako/config"
 post_hook   = "makoctl reload 2>/dev/null || true"
-
-[templates.fuzzel]
-input_path  = "~/.config/matugen/templates/fuzzel-colors.ini"
-output_path = "~/.config/fuzzel/colors.ini"
 
 [templates.kitty]
 input_path  = "~/.config/matugen/templates/kitty-colors.conf"
@@ -42,11 +34,6 @@ post_hook   = "pkill -USR2 -x cava || true"
 # [templates.starship]
 # input_path  = "~/.config/matugen/templates/starship.toml"
 # output_path = "~/.config/starship.toml"
-
-[templates.rofi]
-input_path  = "~/.config/matugen/templates/rofi-colors.rasi"
-output_path = "~/.config/rofi/colors.rasi"
-post_hook   = "~/.config/rofi/wall.sh"
 
 # Claude Desktop (claude-desktop-extra watches themes.d and re-applies live). Themes: kitty, kitty-mono
 [templates.claude-desktop]
@@ -88,13 +75,13 @@ output_path = "~/.config/btop/themes/matugen.theme"
 # Obsidian: "Kitty" theme, copied into every vault's .obsidian/themes/Kitty/ (pick it once in Settings > Appearance)
 [templates.obsidian]
 input_path  = "~/.config/matugen/templates/obsidian-kitty.css"
-output_path = "~/.cache/yomichi/obsidian-kitty.css"
+output_path = "~/.cache/tsukiyo/obsidian-kitty.css"
 post_hook   = "~/.config/matugen/obsidian/sync.sh"
 
 # Wooting keyboard RGB: bin/wooting-sync paints every key in the accent. `tm wooting on|off` turns it on/off.
 [templates.wooting]
 input_path  = "~/.config/matugen/templates/wooting.json"
-output_path = "~/.cache/yomichi/wooting.json"
+output_path = "~/.cache/tsukiyo/wooting.json"
 post_hook   = "~/.local/bin/wooting-sync apply >/dev/null 2>&1 || true"
 
 # Spotifast: watches its themes folder and retints live. Pick "Yomichi" in Settings > Appearance > Theme
